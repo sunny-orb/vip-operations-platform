@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-React 前端和 FastAPI 后端已搭建。五页路由可访问，驾驶舱可按日期调用 API，业务数据接入待完成。原型文件 `唯品商品经营看板.html` 保存在原工作区。
+React 前端和 FastAPI 后端已搭建。驾驶舱可读取飞书日表，已完成本地真数据对账。其他页面保留入口。原型文件 `唯品商品经营看板.html` 保存在原工作区。
 
 ## 项目文档
 
@@ -40,6 +40,17 @@ npm ci
 npm run dev
 ```
 
+使用已登录的 `lark-cli` 在本机联调真实日表。启动 API 时设置以下变量。
+
+```bash
+VIP_FEISHU_IDENTITY=user \
+VIP_FEISHU_BASE_TOKEN=NpKMbYYRFaPFL7s9xa9cNQr9n2L \
+VIP_FEISHU_TABLE_ID=tbldBMIObdhfG2N0 \
+uv run --locked --python 3.12 uvicorn app.main:app --reload
+```
+
+API 端口变更时，在启动 Vite 时设置 `VIP_API_PROXY_TARGET=http://127.0.0.1:实际端口`。正式运行使用具备多维表只读权限的应用身份，本地联调使用个人飞书授权。
+
 从仓库根目录执行验证。
 
 ```bash
@@ -49,6 +60,6 @@ npm --prefix apps/web run build
 
 | 项目 | 说明 |
 | --- | --- |
-| 环境配置 | 当前骨架可直接启动。接飞书日表和数仓时补服务端只读配置。 |
+| 环境配置 | 默认 Compose 用于验证骨架。真数据联调使用上面的本地配置和飞书只读授权。 |
 | 部署 | 驾驶舱通过验收后先发布测试环境，核对服务健康、登录权限和页面数据日期。生产地址、发布及回退命令在部署验证后补录。 |
 | 排查 | 请求 `/api/v1/health` 检查 API。Compose 启动时可运行 `docker compose -f deploy/compose.yaml logs api web` 查看日志。 |

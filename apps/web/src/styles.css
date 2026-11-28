@@ -74,8 +74,36 @@ h1 { margin: 0 0 20px; font-size: 28px; line-height: 1.25; }
 }
 
 .filters button:hover { background: #164a8e; }
+.filters button.secondary { background: #fff; color: #205caa; border: 1px solid #b9c5d4; }
+.filters button.secondary:hover { background: #f0f4f9; }
+.filters button:disabled { opacity: 0.55; cursor: wait; }
 .status { margin: 16px 0 0; color: #47566c; }
 :focus-visible { outline: 2px solid #205caa; outline-offset: 2px; }
+
+.data-note { color: #47566c; font-size: 14px; margin: 12px 0; }
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+}
+
+.metric { padding: 14px; }
+.metric dt { color: #47566c; font-size: 14px; }
+.metric dd { margin: 4px 0 0; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.trend, .comparison { margin-top: 16px; }
+.trend h2, .comparison h2 { font-size: 17px; margin: 0 0 10px; }
+.comparison p { margin: 4px 0; }
+.trend-chart, .trend-table-wrap { overflow-x: auto; }
+.trend-chart { display: flex; gap: 6px; margin-bottom: 12px; }
+.trend-point { flex: 1 0 34px; text-align: center; color: #47566c; font-size: 12px; }
+.trend-track { height: 110px; position: relative; background: #f0f4f9; }
+.trend-bar, .trend-zero { position: absolute; left: 0; right: 0; }
+.trend-bar { background: #4985d0; width: 65%; max-width: 40px; margin: 0 auto; }
+.trend-zero { height: 1px; background: #b9c5d4; }
+.trend-table { border-collapse: collapse; width: 100%; margin-top: 8px; text-align: right; }
+.trend-table th, .trend-table td { padding: 6px 10px; border-bottom: 1px solid #dfe6ee; white-space: nowrap; }
+.trend-table th:first-child { text-align: left; }
 
 @media (max-width: 700px) {
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
