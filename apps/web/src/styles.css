@@ -4,17 +4,21 @@
   background: var(--background);
   font-synthesis: none;
   --background: oklch(1 0 0);
+  --workspace: #f6f7f9;
   --foreground: oklch(0 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
   --border: oklch(0.922 0 0);
   --accent: oklch(0.488 0.243 264.376);
+  --accent-fill: #edf2ff;
   --positive: #116c40;
   --positive-fill: #eaf7ed;
   --negative: #a33b27;
   --negative-fill: #fff1eb;
   --radius: 14px;
-  --page-gutter: 28px;
+  --page-gutter: clamp(24px, 2vw, 36px);
+  --card-gap: 16px;
+  --section-gap: 24px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -79,16 +83,25 @@ button:not(:disabled), summary { cursor: pointer; }
   text-decoration: none;
 }
 .sidebar-group a:hover { background: var(--muted); }
-.sidebar-group a[aria-current="page"] { background: var(--foreground); color: var(--background); }
+.sidebar-group a[aria-current="page"] {
+  background: var(--accent-fill);
+  color: var(--accent);
+  font-weight: 600;
+}
 .nav-number { font-size: 11px; font-weight: 500; opacity: 0.72; }
 .sidebar-footer { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--border); }
 
-.dashboard-main { min-width: 0; overflow: auto; scrollbar-gutter: stable; }
+.dashboard-main {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  background: var(--workspace);
+}
 .dashboard-main:focus { outline: 0; }
 
 .page-header-inner, .dashboard-content {
   width: 100%;
-  max-width: 1240px;
+  max-width: 1680px;
   margin-inline: auto;
   padding-inline: var(--page-gutter);
 }
@@ -97,7 +110,7 @@ button:not(:disabled), summary { cursor: pointer; }
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--background);
+  background: var(--workspace);
   border-bottom: 1px solid var(--border);
 }
 .page-header-inner {
@@ -109,8 +122,8 @@ button:not(:disabled), summary { cursor: pointer; }
   min-height: 79px;
   padding-block: 13px;
 }
-.page-heading h1 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
-.page-heading p { margin: 3px 0 0; color: var(--muted-foreground); font-size: 12px; }
+.page-heading h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
+.page-heading p { margin: 3px 0 0; color: var(--muted-foreground); font-size: 13px; }
 
 .date-filter { min-width: 0; max-width: 100%; }
 .date-filter-controls, .date-inputs {
@@ -164,8 +177,8 @@ button:not(:disabled), summary { cursor: pointer; }
 
 .dashboard-content {
   display: grid;
-  gap: 18px;
-  padding-block: 22px 40px;
+  gap: var(--section-gap);
+  padding-block: 24px 40px;
 }
 .surface {
   min-width: 0;
@@ -178,14 +191,14 @@ button:not(:disabled), summary { cursor: pointer; }
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--card-gap);
   margin: 0;
 }
-.metric-card { min-height: 123px; padding: 18px 20px; }
+.metric-card { min-height: 116px; padding: 16px 20px; }
 .metric-card dt, .panel-description { font-size: 12px; color: var(--muted-foreground); line-height: 1.5; }
 .metric-card dd {
   margin: 6px 0 0;
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 600;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
@@ -205,7 +218,7 @@ button:not(:disabled), summary { cursor: pointer; }
 .metric-card .metric-placeholder { color: var(--muted-foreground); font-weight: 500; }
 
 .dashboard-panel { padding: 18px 20px; }
-.dashboard-panel h2 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.dashboard-panel h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
 .panel-description { margin: 4px 0 0; }
 .table-scroll { overflow-x: auto; }
 .dashboard-table {
@@ -232,7 +245,7 @@ button:not(:disabled), summary { cursor: pointer; }
   .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  :root { --page-gutter: 16px; }
+  :root { --page-gutter: 16px; --card-gap: 12px; --section-gap: 18px; }
   .dashboard-layout { display: block; height: auto; overflow: visible; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); padding: 12px var(--page-gutter) 8px; }
   .sidebar-nav { display: flex; flex-wrap: wrap; gap: 6px 14px; }
@@ -255,7 +268,6 @@ button:not(:disabled), summary { cursor: pointer; }
   .date-caption, .date-error { text-align: left; }
 }
 @media (max-width: 420px) {
-  .metrics-grid { gap: 9px; }
   .metric-card { min-height: 105px; }
   .metric-card dd { font-size: 21px; }
   .metric-card--compact { min-height: 76px; }

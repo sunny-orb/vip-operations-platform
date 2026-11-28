@@ -13,6 +13,7 @@ export function CockpitTrend({ days }: { days: Day[] }) {
   const max = Math.max(0, ...values);
   const span = max - min || 1;
   const tickStep = Math.ceil(days.length / 13);
+  const lastIndex = days.length - 1;
   const firstDay = days[0]?.business_date;
   const lastDay = days.at(-1)?.business_date;
   const dateLabel = firstDay === lastDay ? firstDay : `${firstDay} 至 ${lastDay}`;
@@ -26,6 +27,7 @@ export function CockpitTrend({ days }: { days: Day[] }) {
               const value = day.sales_amount === null ? null : Number(day.sales_amount);
               const peak = value !== null && max > 0 && value >= max * 0.88;
               const showLabel = days.length <= 12 || peak || index % tickStep === 0;
+              const showDate = index === lastIndex || (index % tickStep === 0 && lastIndex - index >= tickStep);
               return (
                 <div className="trend-point" key={day.business_date} title={`${day.business_date} ${format(day.sales_amount, 'money')}`}>
                   <div className="trend-track">
@@ -40,7 +42,7 @@ export function CockpitTrend({ days }: { days: Day[] }) {
                     )}
                   </div>
                   <time dateTime={day.business_date}>
-                    {(index % tickStep === 0 || index === days.length - 1) && shortDate(day.business_date)}
+                    {showDate && shortDate(day.business_date)}
                   </time>
                 </div>
               );

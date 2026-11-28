@@ -1,8 +1,8 @@
 .comparison-grid, .licensed-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--card-gap);
 }
+.comparison-grid { grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); }
 .comparison-panel { min-height: 290px; }
 .comparison-panel details { margin-top: 12px; }
 .comparison-panel summary { color: var(--muted-foreground); font-size: 11px; }
@@ -25,7 +25,7 @@
   max-width: 56px;
   margin-inline: auto;
   border-radius: 4px 4px 0 0;
-  background: var(--muted);
+  background: #dce4f2;
 }
 .trend-bar[data-peak="true"] { background: var(--accent); }
 .trend-value {
@@ -56,12 +56,14 @@
 
 .cockpit-section > h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
 .licensed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.metrics-grid--supplementary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.metrics-grid.metrics-grid--supplementary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 @media (max-width: 1050px) {
   .comparison-grid { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 760px) {
+  .metrics-grid.metrics-grid--supplementary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 550px) {
   .comparison-panel { min-height: 0; }
-  .metrics-grid--supplementary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
