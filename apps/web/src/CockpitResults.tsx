@@ -1,123 +1,104 @@
-const metrics = [
-  ['sales_amount', '销售额', 'money'],
-  ['sales_units', '销量', 'count'],
-  ['net_sales_amount', '销售额（不含拒退）', 'money'],
-  ['net_sales_units', '销量（不含拒退）', 'count'],
-  ['rejection_units', '拒退件数', 'count'],
-  ['rejection_rate', '拒退率', 'percent'],
-  ['customers', '客户数', 'count'],
-  ['conversion_rate', '支付转化率', 'percent'],
-  ['average_order_value', '客单价', 'money'],
-  ['otd_spend', 'OTD 推广花费', 'money'],
-  ['otd_output', 'OTD 推广产出金额', 'money'],
-] as const;
+import { changeTone, format, supplementaryMetrics, type CockpitResponse } from './cockpit-metrics';
+import { CockpitTrend } from './CockpitTrend';
+import { MetricCard, Panel } from './ui/DashboardCards';
+import './cockpit.css';
 
-type MetricValue = string | number | null;
-type Summary = Record<(typeof metrics)[number][0], MetricValue>;
-type Day = Summary & { business_date: string };
+const inventoryMetrics = ['可售库存（后台售卖口径）', '后台 SKU', '上线 / 部分上线', '商品总表'];
 
-export type CockpitResponse = {
-  status: 'ready' | 'empty' | 'awaiting_source' | 'unavailable';
-  summary: Summary | null;
-  daily: Day[];
-  comparison: {
-    start_date: string;
-    end_date: string;
-    sales_yoy: MetricValue;
-    net_sales_yoy: MetricValue;
-  } | null;
-  latest_business_date: string | null;
-  fetched_at: string | null;
-  refresh_status: 'current' | 'refreshing' | 'stale' | 'unavailable' | null;
-};
-
-const formats = {
-  money: new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' }),
-  count: new Intl.NumberFormat('zh-CN'),
-  percent: new Intl.NumberFormat('zh-CN', {
-    style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }),
-};
-
-function format(value: MetricValue, kind: keyof typeof formats) {
-  return value === null ? '—' : formats[kind].format(Number(value));
-}
-
-function SalesTrend({ days }: { days: Day[] }) {
-  const values = days.flatMap((day) => day.sales_amount === null ? [] : [Number(day.sales_amount)]);
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
-  const span = max - min || 1;
-
+function MonthlyComparison({ months }: { months: CockpitResponse['monthly_comparison'] }) {
+  const year = Number(months.at(-1)?.month.slice(0, 4));
   return (
-    <section className="panel trend" aria-labelledby="sales-trend">
-      <h2 id="sales-trend">日销售额趋势</h2>
-      {values.length > 0 && (
-        <div className="trend-chart" aria-hidden="true">
-          {days.map((day) => {
-            const value = day.sales_amount === null ? null : Number(day.sales_amount);
-            return (
-              <div className="trend-point" key={day.business_date} title={`${day.business_date} ${format(day.sales_amount, 'money')}`}>
-                <div className="trend-track">
-                  <span className="trend-zero" style={{ bottom: `${(-min / span) * 100}%` }} />
-                  {value !== null && (
-                    <span className="trend-bar" style={{
-                      bottom: `${((Math.min(value, 0) - min) / span) * 100}%`,
-                      height: `${(Math.abs(value) / span) * 100}%`,
-                    }} />
-                  )}
-                </div>
-                <time dateTime={day.business_date}>{day.business_date.slice(5)}</time>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <details open={days.length === 1}>
-        <summary>按日查看数据</summary>
-        <div className="trend-table-wrap">
-          <table className="trend-table">
-            <thead><tr><th scope="col">业务日期</th><th scope="col">销售额</th><th scope="col">不含拒退销售额</th><th scope="col">销量</th></tr></thead>
+    <Panel title={year ? `月度同比（${year - 1} vs ${year}）` : '月度同比'} className="comparison-panel">
+      {months.length > 0 ? (
+        <div className="table-scroll">
+          <table className="dashboard-table monthly-table">
+            <thead>
+              <tr>
+                <th scope="col">月份</th><th scope="col">{year - 1} 销售额</th><th scope="col">{year} 销售额</th>
+                <th scope="col">同比</th>
+                <th scope="col" title="转化率仅支持单日口径">转化 {String(year - 1).slice(-2)}/{String(year).slice(-2)}</th>
+              </tr>
+            </thead>
             <tbody>
-              {days.map((day) => (
-                <tr key={day.business_date}>
-                  <th scope="row">{day.business_date}</th>
-                  <td>{format(day.sales_amount, 'money')}</td>
-                  <td>{format(day.net_sales_amount, 'money')}</td>
-                  <td>{format(day.sales_units, 'count')}</td>
+              {months.map((month) => (
+                <tr key={month.month} title={`统计截至 ${month.end_date}`}>
+                  <th scope="row">{Number(month.month.slice(5))}月</th>
+                  <td title={format(month.previous_sales_amount, 'money')}>{format(month.previous_sales_amount, 'compact')}</td>
+                  <td title={format(month.sales_amount, 'money')}>{format(month.sales_amount, 'compact')}</td>
+                  <td><span className="change-pill" data-tone={changeTone(month.sales_yoy)}>{format(month.sales_yoy, 'change')}</span></td>
+                  <td title="转化率仅支持单日口径">—</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </details>
-    </section>
+      ) : <p className="panel-description">所选日期暂无可比月份</p>}
+    </Panel>
   );
 }
 
 export function CockpitResults({ data, singleDay }: { data: CockpitResponse; singleDay: boolean }) {
-  const { summary, comparison, daily } = data;
+  const { summary, comparison, daily, monthly_comparison } = data;
   if (!summary) return null;
+  const dailyOnly = singleDay ? undefined : '仅支持单日口径';
 
   return (
     <>
-      <dl className="metrics-grid" aria-label="经营指标">
-        {metrics.map(([key, label, kind]) => (
-          <div key={key} className="panel metric">
-            <dt>{label}</dt>
-            <dd>{format(summary[key], kind)}</dd>
-          </div>
+      <dl className="metrics-grid" aria-label="核心经营指标">
+        <MetricCard
+          label="销售额（筛选区间）"
+          value={format(summary.sales_amount, 'compact')}
+          exactValue={format(summary.sales_amount, 'money')}
+          note={comparison?.sales_yoy != null ? `同比 ${format(comparison.sales_yoy, 'change')}` : '飞书经营日表'}
+          tone={changeTone(comparison?.sales_yoy ?? null)}
+        />
+        <MetricCard
+          label="销量"
+          value={summary.sales_units === null ? '—' : `${format(summary.sales_units, 'count')} 件`}
+          note={summary.customers === null ? '客户数仅支持单日口径' : `客户数 ${format(summary.customers, 'count')}`}
+        />
+        <MetricCard
+          label="支付转化率"
+          value={format(summary.conversion_rate, 'percent')}
+          note={comparison?.conversion_rate != null ? `去年同期 ${format(comparison.conversion_rate, 'percent')}` : dailyOnly}
+        />
+        <MetricCard
+          label="客单价"
+          value={format(summary.average_order_value, 'money')}
+          note={comparison?.average_order_value != null ? `去年同期 ${format(comparison.average_order_value, 'money')}` : dailyOnly}
+        />
+      </dl>
+      <div className="comparison-grid">
+        <CockpitTrend days={daily} />
+        <MonthlyComparison months={monthly_comparison ?? []} />
+      </div>
+      <dl className="metrics-grid" aria-label="库存概况">
+        {inventoryMetrics.map((label) => (
+          <MetricCard key={label} label={label} value={<span className="metric-placeholder">待接入</span>} compact />
         ))}
       </dl>
-      {!singleDay && <p className="data-note">区间客户数、转化率和客单价口径待确认。选择一天可查看日表原值。</p>}
-      {comparison && (
-        <section className="panel comparison" aria-label="销售额同比">
-          <h2>销售额同比</h2>
-          <p>去年同期 {comparison.start_date} 至 {comparison.end_date}</p>
-          <p>销售额 {format(comparison.sales_yoy, 'percent')} · 不含拒退 {format(comparison.net_sales_yoy, 'percent')}</p>
-        </section>
-      )}
-      <SalesTrend days={daily} />
+      <section className="cockpit-section" aria-labelledby="licensed-sales">
+        <h2 id="licensed-sales">授权方销售</h2>
+        <div className="licensed-grid">
+          <Panel title="童装授权方" description="待接入" />
+          <Panel title="童鞋授权方" description="待接入" />
+        </div>
+      </section>
+      <section className="cockpit-section" aria-labelledby="supplementary-metrics">
+        <h2 id="supplementary-metrics">拒退与推广</h2>
+        <dl className="metrics-grid metrics-grid--supplementary">
+          {supplementaryMetrics.map(([key, label, kind]) => (
+            <MetricCard
+              key={key}
+              label={label}
+              value={format(summary[key], kind)}
+              note={key === 'net_sales_amount' && comparison?.net_sales_yoy != null
+                ? `同比 ${format(comparison.net_sales_yoy, 'change')}` : undefined}
+              compact
+            />
+          ))}
+        </dl>
+      </section>
     </>
   );
 }

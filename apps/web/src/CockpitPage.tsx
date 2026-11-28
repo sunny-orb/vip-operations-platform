@@ -1,20 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { CockpitResults, type CockpitResponse } from './CockpitResults';
-
-type DateRange = { startDate: string; endDate: string };
-
-function currentMonth(): DateRange {
-  const endDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date());
-  return { startDate: `${endDate.slice(0, 7)}-01`, endDate };
-}
+import { useEffect, useState } from 'react';
+import { CockpitResults } from './CockpitResults';
+import type { CockpitResponse } from './cockpit-metrics';
+import { PageHeader } from './ui/DashboardShell';
+import { currentMonth, DateRangeFilter, type DateRange } from './ui/DateRangeFilter';
 
 export function CockpitPage() {
-  const [initialRange] = useState(currentMonth);
-  const [query, setQuery] = useState(() => ({ range: initialRange, refresh: false }));
+  const [query, setQuery] = useState(() => ({ range: currentMonth(), refresh: false }));
   const [data, setData] = useState<CockpitResponse | null>(null);
+  const [latestBusinessDate, setLatestBusinessDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [filterError, setFilterError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -30,6 +25,7 @@ export function CockpitPage() {
         const result: CockpitResponse = await response.json();
         if (controller.signal.aborted) return;
         setData(result);
+        setLatestBusinessDate(result.latest_business_date);
         setFailed(false);
         if (result.refresh_status === 'refreshing') poll = window.setTimeout(() => void load(false), 1000);
       } catch {
@@ -53,19 +49,6 @@ export function CockpitPage() {
     setQuery({ range, refresh });
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    const startDate = String(values.get('start_date') ?? '');
-    const endDate = String(values.get('end_date') ?? '');
-    if (startDate > endDate) {
-      setFilterError(true);
-      return;
-    }
-    setFilterError(false);
-    request({ startDate, endDate }, false);
-  }
-
   let message: string | null = null;
   if (failed) message = data?.summary ? '查询失败，显示上次结果。可重试刷新。' : '查询失败，请重试刷新。';
   else if (loading || data?.refresh_status === 'refreshing') message = data ? '正在刷新数据' : '正在读取飞书日表';
@@ -76,42 +59,26 @@ export function CockpitPage() {
 
   return (
     <>
-      <h1>经营驾驶舱</h1>
-      <form className="panel filters" aria-label="业务日期" onSubmit={submit}>
-        <label>
-          开始日期
-          <input
-            type="date"
-            name="start_date"
-            required
-            defaultValue={initialRange.startDate}
+      <PageHeader
+        title="经营驾驶舱"
+        description="管理层视角 · 销售表现、库存概况与授权方销售"
+        actions={(
+          <DateRangeFilter
+            range={query.range}
+            latestBusinessDate={latestBusinessDate}
+            fetchedAt={data?.fetched_at}
+            onQuery={(range) => request(range, false)}
+            onRefresh={() => request(query.range, true)}
+            loading={loading || data?.refresh_status === 'refreshing'}
           />
-        </label>
-        <label>
-          结束日期
-          <input
-            type="date"
-            name="end_date"
-            required
-            defaultValue={initialRange.endDate}
-          />
-        </label>
-        <button type="submit">查询</button>
-        <button className="secondary" type="button" disabled={loading} onClick={() => request(query.range, true)}>
-          刷新数据
-        </button>
-      </form>
-      {filterError && <p className="data-note" role="alert">开始日期不能晚于结束日期。</p>}
-      {message && <p className="panel status" role="status">{message}</p>}
-      {data?.latest_business_date && (
-        <p className="data-note">
-          最新业务日 <time>{data.latest_business_date}</time>
-          {data.fetched_at && ` · 飞书取数时间 ${new Date(data.fetched_at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}`}
-        </p>
-      )}
-      {data?.summary && (
-        <CockpitResults data={data} singleDay={query.range.startDate === query.range.endDate} />
-      )}
+        )}
+      />
+      <div className="dashboard-content">
+        {message && <p className="surface page-status" role="status">{message}</p>}
+        {data?.summary && (
+          <CockpitResults data={data} singleDay={query.range.startDate === query.range.endDate} />
+        )}
+      </div>
     </>
   );
 }

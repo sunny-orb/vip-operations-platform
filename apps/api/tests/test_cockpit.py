@@ -40,6 +40,7 @@ def test_cockpit_marks_unconnected_data_as_missing():
         "summary": None,
         "daily": [],
         "comparison": None,
+        "monthly_comparison": [],
         "latest_business_date": None,
         "fetched_at": None,
         "refresh_status": None,
@@ -120,3 +121,20 @@ def test_refresh_failure_preserves_last_good_values_and_empty_range_stays_empty(
     assert fallback["fetched_at"] == first["fetched_at"]
     assert fallback["summary"]["sales_amount"] == "60"
     assert empty["status"] == "empty" and empty["summary"] is None
+
+
+def test_monthly_comparison_stops_both_years_at_the_same_business_day():
+    rows = (
+        DailyRow(business_date=date(2025, 1, 1), sales_amount=Decimal("25")),
+        DailyRow(business_date=date(2025, 1, 2), sales_amount=Decimal("15")),
+        DailyRow(business_date=date(2025, 1, 3), sales_amount=Decimal("1000")),
+        DailyRow(business_date=date(2026, 1, 1), sales_amount=Decimal("30")),
+        DailyRow(business_date=date(2026, 1, 2), sales_amount=Decimal("20")),
+    )
+    app = create_app(lambda: rows)
+    data = get("/api/v1/cockpit", {"start_date": "2026-01-02", "end_date": "2026-01-04"}, app=app).json()
+
+    assert data["monthly_comparison"] == [{
+        "month": "2026-01", "end_date": "2026-01-02", "sales_amount": "50",
+        "previous_sales_amount": "40", "sales_yoy": "0.25",
+    }]

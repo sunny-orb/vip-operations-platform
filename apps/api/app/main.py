@@ -1,3 +1,4 @@
+from calendar import monthrange
 from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
@@ -22,6 +23,16 @@ class Comparison(BaseModel):
     net_sales_amount: Decimal | None
     sales_yoy: Decimal | None
     net_sales_yoy: Decimal | None
+    conversion_rate: Decimal | None = None
+    average_order_value: Decimal | None = None
+
+
+class MonthlyComparison(BaseModel):
+    month: str
+    end_date: date
+    sales_amount: Decimal | None
+    previous_sales_amount: Decimal | None
+    sales_yoy: Decimal | None
 
 
 class CockpitResponse(BaseModel):
@@ -31,6 +42,7 @@ class CockpitResponse(BaseModel):
     summary: Metrics | None = None
     daily: list[DailyRow] = Field(default_factory=list)
     comparison: Comparison | None = None
+    monthly_comparison: list[MonthlyComparison] = Field(default_factory=list)
     latest_business_date: date | None = None
     fetched_at: datetime | None = None
     refresh_status: RefreshStatus | None = None
@@ -75,7 +87,32 @@ def compare(
     return Comparison(
         start_date=last_start, end_date=last_end, sales_amount=sales, net_sales_amount=net_sales,
         sales_yoy=yoy(summary.sales_amount, sales), net_sales_yoy=yoy(summary.net_sales_amount, net_sales),
+        conversion_rate=prior[0].conversion_rate if len(prior) == 1 else None,
+        average_order_value=prior[0].average_order_value if len(prior) == 1 else None,
     )
+
+
+def monthly_comparisons(rows: tuple[DailyRow, ...], end: date) -> list[MonthlyComparison]:
+    if end.year == 1:
+        return []
+    result = []
+    for month in range(max(1, end.month - 4), end.month + 1):
+        start = date(end.year, month, 1)
+        stop = end if month == end.month else date(end.year, month, monthrange(end.year, month)[1])
+        current = [row for row in rows if start <= row.business_date <= stop]
+        if not current:
+            continue
+        prior_start, prior_stop = previous_year(start), previous_year(stop)
+        if stop.day == monthrange(end.year, month)[1]:
+            prior_stop = prior_stop.replace(day=monthrange(prior_stop.year, month)[1])
+        prior = [row for row in rows if prior_start <= row.business_date <= prior_stop]
+        sales = total(current, "sales_amount") if len(current) == stop.day else None
+        previous_sales = total(prior, "sales_amount") if len(prior) == prior_stop.day else None
+        result.append(MonthlyComparison(
+            month=start.isoformat()[:7], end_date=stop, sales_amount=sales,
+            previous_sales_amount=previous_sales, sales_yoy=yoy(sales, previous_sales),
+        ))
+    return result
 
 
 def create_app(source: Callable[[], tuple[DailyRow, ...]] | None = None) -> FastAPI:
@@ -103,9 +140,11 @@ def create_app(source: Callable[[], tuple[DailyRow, ...]] | None = None) -> Fast
         latest_day = rows[-1].business_date
         daily = [row for row in rows if start_date <= row.business_date <= end_date]
         summary = summarize(daily, start_date == end_date) if daily else None
-        comparison = compare(rows, daily, start_date, min(end_date, latest_day), summary) if summary else None
+        covered_end = min(end_date, latest_day)
+        comparison = compare(rows, daily, start_date, covered_end, summary) if summary else None
         return CockpitResponse(
             status="ready" if daily else "empty", daily=daily, summary=summary, comparison=comparison,
+            monthly_comparison=monthly_comparisons(rows, covered_end) if daily else [],
             latest_business_date=latest_day, fetched_at=result.snapshot.fetched_at, refresh_status=result.status,
             **dates,
         )

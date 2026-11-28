@@ -1,0 +1,67 @@
+.comparison-grid, .licensed-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.comparison-panel { min-height: 290px; }
+.comparison-panel details { margin-top: 12px; }
+.comparison-panel summary { color: var(--muted-foreground); font-size: 11px; }
+.comparison-panel details .table-scroll { margin-top: 8px; }
+
+.trend-scroll { overflow-x: auto; }
+.trend-chart {
+  display: grid;
+  grid-template-columns: repeat(var(--bar-count), minmax(14px, 1fr));
+  gap: clamp(3px, 0.45vw, 7px);
+  padding: 20px 1px 4px;
+}
+.trend-point { min-width: 0; text-align: center; }
+.trend-track { position: relative; height: 135px; }
+.trend-zero { position: absolute; inset-inline: 0; height: 1px; background: var(--border); }
+.trend-bar {
+  position: absolute;
+  inset-inline: 0;
+  width: 100%;
+  max-width: 56px;
+  margin-inline: auto;
+  border-radius: 4px 4px 0 0;
+  background: var(--muted);
+}
+.trend-bar[data-peak="true"] { background: var(--accent); }
+.trend-value {
+  position: absolute;
+  inset: auto auto calc(100% + 3px) 50%;
+  transform: translateX(-50%);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 10px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.trend-point time {
+  display: block;
+  min-height: 14px;
+  margin-top: 5px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.monthly-table { margin-top: 8px; }
+.monthly-table tbody th, .monthly-table tbody td { height: 37px; }
+.change-pill[data-tone] { display: inline-block; padding: 3px 6px; border-radius: 5px; font-size: 11px; }
+.change-pill[data-tone="positive"] { background: var(--positive-fill); color: var(--positive); }
+.change-pill[data-tone="negative"] { background: var(--negative-fill); color: var(--negative); }
+
+.cockpit-section > h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.licensed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.metrics-grid--supplementary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 1050px) {
+  .comparison-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 550px) {
+  .comparison-panel { min-height: 0; }
+  .metrics-grid--supplementary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
