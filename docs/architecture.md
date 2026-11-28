@@ -2,7 +2,19 @@
 
 ## 应用架构
 
-**飞书／公司数仓 → FastAPI → React 看板**
+```mermaid
+flowchart TB
+    Browser["浏览器 · React 五页看板"] --> Web["Nginx · 静态资源与 API 转发"]
+    Web -->|"/api/v1"| API["FastAPI · 日期筛选与指标计算"]
+    API --> Sources["取数层 · 字段映射与短时缓存"]
+    Sources -->|首版直读| Base["飞书多维表 · 日表、类目、分款"]
+    Sources -->|数仓只读入口| Warehouse["公司数仓 · 商品经营、库存日快照"]
+    Base -.->|统一取数时同步| Warehouse
+    RPA["KK树RPA-pg · 商品状态、拒退原因"] -.->|计划入仓| Warehouse
+    Replenishment["影刀 · 商品总表补货结果"] -.->|计划入仓| Warehouse
+```
+
+实线是首版读取链路，虚线是后续入仓路径。目前浏览器到 API 已跑通，真实数据接入待实施。
 
 | 模块 | 设计 |
 | --- | --- |
