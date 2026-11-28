@@ -1,0 +1,16 @@
+.git
+**/.DS_Store
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+**/dist
+attachments
+/*.html
+/*.md
+docs
+**/*.xlsx
+**/*.xls
+**/*.csv
