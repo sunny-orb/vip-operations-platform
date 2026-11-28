@@ -47,7 +47,6 @@ const formats = {
   change: new Intl.NumberFormat('zh-CN', {
     style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero',
   }),
-  tenThousands: new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
 };
 
 export function format(value: MetricValue, kind: keyof typeof formats) {

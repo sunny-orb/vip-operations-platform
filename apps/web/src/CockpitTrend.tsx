@@ -1,55 +1,82 @@
-import type { CSSProperties } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { format, type Day } from './cockpit-metrics';
 import { Panel } from './ui/DashboardCards';
+import type { ChartOption } from './ui/EChart';
+
+const EChart = lazy(() => import('./ui/EChart'));
 
 function shortDate(date: string) {
   const [, month, day] = date.split('-');
   return `${Number(month)}/${Number(day)}`;
 }
 
-export function CockpitTrend({ days }: { days: Day[] }) {
-  const values = days.flatMap((day) => day.sales_amount === null ? [] : [Number(day.sales_amount)]);
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
-  const span = max - min || 1;
-  const tickStep = Math.ceil(days.length / 13);
-  const lastIndex = days.length - 1;
+export function CockpitTrend({ days, selectedDate, onSelectDate }: {
+  days: Day[];
+  selectedDate: string;
+  onSelectDate: (date: string) => void;
+}) {
   const firstDay = days[0]?.business_date;
   const lastDay = days.at(-1)?.business_date;
   const dateLabel = firstDay === lastDay ? firstDay : `${firstDay} 至 ${lastDay}`;
+  const hasSales = days.some((day) => day.sales_amount !== null);
+
+  const option = useMemo<ChartOption>(() => ({
+    animation: false,
+    textStyle: { fontFamily: 'Geist Variable, PingFang SC, sans-serif' },
+    grid: { left: 12, right: 12, top: 12, bottom: 2, outerBoundsMode: 'same' },
+    tooltip: {
+      trigger: 'item',
+      renderMode: 'richText',
+      confine: true,
+      valueFormatter: (value) => format(typeof value === 'number' ? value : null, 'money'),
+    },
+    xAxis: {
+      type: 'category',
+      data: days.map((day) => day.business_date),
+      axisLabel: { formatter: shortDate, hideOverlap: true, color: '#555f70', fontSize: 11 },
+      axisTick: { show: false },
+      axisLine: { onZero: false, lineStyle: { color: '#dce3ed' } },
+    },
+    yAxis: {
+      type: 'value',
+      splitNumber: 3,
+      axisLabel: { formatter: (value: number) => String(value / 10_000), color: '#555f70', fontSize: 11 },
+      splitLine: { lineStyle: { color: '#e7ebf0' } },
+    },
+    series: [{
+      type: 'bar',
+      name: '销售额',
+      cursor: 'pointer',
+      barMaxWidth: 54,
+      barMinHeight: 2,
+      itemStyle: { borderRadius: 3 },
+      emphasis: { itemStyle: { color: '#8198ed' } },
+      data: days.map((day) => ({
+        name: day.business_date,
+        value: day.sales_amount === null ? null : Number(day.sales_amount),
+        itemStyle: { color: day.business_date === selectedDate ? '#2847d6' : '#dce4f2' },
+      })),
+    }],
+  }), [days, selectedDate]);
 
   return (
     <Panel title="日销售额趋势（万元）" description={firstDay && dateLabel} className="comparison-panel">
-      {values.length > 0 ? (
-        <div className="trend-scroll" aria-hidden="true">
-          <div className="trend-chart" style={{ '--bar-count': days.length } as CSSProperties}>
-            {days.map((day, index) => {
-              const value = day.sales_amount === null ? null : Number(day.sales_amount);
-              const peak = value !== null && max > 0 && value >= max * 0.88;
-              const showLabel = days.length <= 12 || peak || index % tickStep === 0;
-              const showDate = index === lastIndex || (index % tickStep === 0 && lastIndex - index >= tickStep);
-              return (
-                <div className="trend-point" key={day.business_date} title={`${day.business_date} ${format(day.sales_amount, 'money')}`}>
-                  <div className="trend-track">
-                    {min < 0 && <span className="trend-zero" style={{ bottom: `${(-min / span) * 100}%` }} />}
-                    {value !== null && (
-                      <div className="trend-bar" data-peak={peak} style={{
-                        bottom: `${((Math.min(value, 0) - min) / span) * 100}%`,
-                        height: `${(Math.abs(value) / span) * 100}%`,
-                      }}>
-                        {showLabel && <span className="trend-value">{format(value / 10_000, 'tenThousands')}</span>}
-                      </div>
-                    )}
-                  </div>
-                  <time dateTime={day.business_date}>
-                    {showDate && shortDate(day.business_date)}
-                  </time>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+      {hasSales ? (
+        <Suspense fallback={<p className="sales-chart panel-description" role="status">正在加载趋势图</p>}>
+          <EChart className="sales-chart" option={option} onCategoryClick={onSelectDate} />
+        </Suspense>
       ) : <p className="panel-description">所选日期暂无销售额</p>}
+      <div className="trend-controls">
+        {hasSales && <span>点击柱子查看当日明细</span>}
+        {days.length > 0 && (
+          <label className="trend-date-picker">
+            明细日期
+            <select value={selectedDate} onChange={(event) => onSelectDate(event.currentTarget.value)}>
+              {days.map(({ business_date }) => <option key={business_date}>{business_date}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
       <details open={days.length === 1}>
         <summary>按日查看数据</summary>
         <div className="table-scroll">

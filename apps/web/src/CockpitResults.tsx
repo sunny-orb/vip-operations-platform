@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { changeTone, format, supplementaryMetrics, type CockpitResponse } from './cockpit-metrics';
+import { CockpitDayDetail } from './CockpitDayDetail';
 import { CockpitTrend } from './CockpitTrend';
 import { MetricCard, Panel } from './ui/DashboardCards';
 import './cockpit.css';
@@ -38,9 +40,11 @@ function MonthlyComparison({ months }: { months: CockpitResponse['monthly_compar
 }
 
 export function CockpitResults({ data, singleDay }: { data: CockpitResponse; singleDay: boolean }) {
+  const [selectedDate, setSelectedDate] = useState('');
   const { summary, comparison, daily, monthly_comparison } = data;
   if (!summary) return null;
   const dailyOnly = singleDay ? undefined : '仅支持单日口径';
+  const selectedDay = daily.find((day) => day.business_date === selectedDate) ?? daily.at(-1);
 
   return (
     <>
@@ -69,9 +73,10 @@ export function CockpitResults({ data, singleDay }: { data: CockpitResponse; sin
         />
       </dl>
       <div className="comparison-grid">
-        <CockpitTrend days={daily} />
+        <CockpitTrend days={daily} selectedDate={selectedDay?.business_date ?? ''} onSelectDate={setSelectedDate} />
         <MonthlyComparison months={monthly_comparison ?? []} />
       </div>
+      {selectedDay && <CockpitDayDetail day={selectedDay} />}
       <dl className="metrics-grid" aria-label="库存概况">
         {inventoryMetrics.map((label) => (
           <MetricCard key={label} label={label} value={<span className="metric-placeholder">待接入</span>} compact />

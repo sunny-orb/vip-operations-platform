@@ -76,7 +76,7 @@ flowchart TB
 
 Recharts 适合用 React 组件组合常规图表，Ant Design Charts 提供基于 AntV 的现成 React 图表组件。项目按跨页复用、下钻和缩放需求选择 ECharts。[Recharts 组合图](https://recharts.github.io/en-US/api/ComposedChart/) · [Ant Design Charts](https://ant-design-charts.antgroup.com/en/manual/introduction)
 
-- **接入。** 用 `echarts/core` 按需引入柱状图、坐标轴网格、提示和渲染器。共用一个 React 图表组件，统一颜色、提示、容器尺寸变化和卸载清理。折线与缩放随页面需求加入。[模块导入](https://echarts.apache.org/handbook/zh/basics/import/) · [尺寸与实例清理](https://echarts.apache.org/handbook/zh/concepts/chart-size/)
+- **接入。** 用 `echarts/core` 按需引入柱状图、坐标轴网格和提示。驾驶舱常看 7 至 30 个日数据点，使用 SVG，并将图表代码独立加载。共用 React 组件负责尺寸变化、点击事件和卸载清理，页面负责样式与数据映射。折线与缩放随页面需求加入。[模块导入](https://echarts.apache.org/handbook/zh/basics/import/) · [尺寸与实例清理](https://echarts.apache.org/handbook/zh/concepts/chart-size/)
 - **首个交付。** 驾驶舱日销售趋势先迁移。点击某日柱子，更新同页的单日明细。月度同比和逐日数据表沿用 HTML 表格。指标计算由 API 负责，图表和明细读取同一份按日结果。
 - **验收。** 对账 2026-11-26 的柱值与明细。在桌面和窄窗口验证容器伸缩、日期切换、触屏选日和键盘查看明细，并按下文目标测首屏。
 
