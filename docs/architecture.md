@@ -70,6 +70,16 @@ flowchart TB
 
 字段、数据来源和指标口径见[需求规格](requirements.md)。
 
+## 图表选型
+
+五页的交互图表统一采用 **Apache ECharts**。柱状、折线、点击下钻和长周期缩放可在同一套组件内扩展，覆盖驾驶舱按日查看、品类下钻和单品趋势。[图表能力](https://echarts.apache.org/zh/feature.html) · [点击事件](https://echarts.apache.org/handbook/zh/concepts/event/)
+
+Recharts 适合用 React 组件组合常规图表，Ant Design Charts 提供基于 AntV 的现成 React 图表组件。项目按跨页复用、下钻和缩放需求选择 ECharts。[Recharts 组合图](https://recharts.github.io/en-US/api/ComposedChart/) · [Ant Design Charts](https://ant-design-charts.antgroup.com/en/manual/introduction)
+
+- **接入。** 用 `echarts/core` 按需引入柱状图、坐标轴网格、提示和渲染器。共用一个 React 图表组件，统一颜色、提示、容器尺寸变化和卸载清理。折线与缩放随页面需求加入。[模块导入](https://echarts.apache.org/handbook/zh/basics/import/) · [尺寸与实例清理](https://echarts.apache.org/handbook/zh/concepts/chart-size/)
+- **首个交付。** 驾驶舱日销售趋势先迁移。点击某日柱子，更新同页的单日明细。月度同比和逐日数据表沿用 HTML 表格。指标计算由 API 负责，图表和明细读取同一份按日结果。
+- **验收。** 对账 2026-11-26 的柱值与明细。在桌面和窄窗口验证容器伸缩、日期切换、触屏选日和键盘查看明细，并按下文目标测首屏。
+
 ## 切换到统一数仓
 
 取数层按数据集配置来源，向业务层提供固定字段和粒度。飞书或 RPA 数据入仓后，调整取数配置和字段映射，沿用现有页面 API。切换前用同日、同款或同批次比对新旧数据的覆盖范围、主键、指标和更新延迟。对齐后切换，并保留原取数配置供回退。
