@@ -42,11 +42,13 @@ export function PageHeader({ title, description, actions }: {
 }) {
   return (
     <header className="page-header">
-      <div className="page-heading">
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
+      <div className="page-header-inner">
+        <div className="page-heading">
+          <h1>{title}</h1>
+          {description && <p>{description}</p>}
+        </div>
+        {actions}
       </div>
-      {actions}
     </header>
   );
 }
