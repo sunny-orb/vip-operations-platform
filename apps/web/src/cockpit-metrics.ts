@@ -49,8 +49,10 @@ const formats = {
   }),
 };
 
-export function format(value: MetricValue, kind: keyof typeof formats) {
-  return value === null ? '—' : formats[kind].format(Number(value));
+export function format(value: MetricValue | undefined, kind: keyof typeof formats) {
+  if (value == null || (typeof value === 'string' && !value.trim())) return '—';
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? formats[kind].format(numeric) : '—';
 }
 
 export function changeTone(value: MetricValue): 'positive' | 'negative' | undefined {

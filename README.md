@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-React 前端和 FastAPI 后端已搭建。驾驶舱可读取飞书日表，已完成本地真数据对账。其他页面保留入口。原型文件 `唯品商品经营看板.html` 保存在原工作区。
+五页看板和查询接口已实现。驾驶舱、品类维护和单品负责人读飞书，商品经营和唯品分仓实物库存由后端直连数仓只读查询。拒退原因、前台可售及影刀补货待接入。原型文件 `唯品商品经营看板.html` 保存在原工作区。
 
 ## 项目文档
 
@@ -40,16 +40,20 @@ npm ci
 npm run dev
 ```
 
-使用已登录的 `lark-cli` 在本机联调真实日表。启动 API 时设置以下变量。
+使用已登录的 `lark-cli` 在本机联调飞书日表、类目与负责人。启动 API 时设置以下变量。
 
 ```bash
 VIP_FEISHU_IDENTITY=user \
 VIP_FEISHU_BASE_TOKEN=NpKMbYYRFaPFL7s9xa9cNQr9n2L \
 VIP_FEISHU_TABLE_ID=tbldBMIObdhfG2N0 \
+VIP_FEISHU_CATEGORY_TABLE_ID=tblFafL3rvlUgoOv \
+VIP_FEISHU_OWNER_TABLE_ID=tblvZHJGxwvForpI \
 uv run --locked --python 3.12 uvicorn app.main:app --reload
 ```
 
 API 端口变更时，在启动 Vite 时设置 `VIP_API_PROXY_TARGET=http://127.0.0.1:实际端口`。正式运行使用具备多维表只读权限的应用身份，本地联调使用个人飞书授权。
+
+数仓直连在启动 API 时设置 `VIP_WAREHOUSE_CONFIG`，指向私有 JSON 配置文件。字段为 `host`、`port`、`database`、`user`、`password`，可选 `ssl_ca`。本地配置放在 Git 忽略的 `local-data/`，权限为 `0600`，连接账号仅授予 `SELECT`。查询方式见[运营页只读取数](docs/architecture.md#运营页只读取数)。
 
 从仓库根目录执行验证。
 

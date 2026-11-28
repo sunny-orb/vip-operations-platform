@@ -1,0 +1,112 @@
+.inventory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 14px 18px;
+}
+
+.inventory-filters label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.inventory-filters input {
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.inventory-filters input[type="number"] { width: 85px; }
+
+.inventory-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--card-gap);
+}
+
+.inventory-source {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 7px;
+  padding: 14px 18px;
+}
+
+.inventory-source h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.inventory-source-time, .inventory-source a, .inventory-product-name {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.inventory-table { margin-top: 12px; }
+.inventory-table td, .inventory-table th { white-space: nowrap; }
+
+.inventory-date-note {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--accent-fill);
+  color: var(--accent);
+}
+
+.inventory-style-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  text-align: left;
+  font-weight: 600;
+}
+
+.inventory-style-button span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.inventory-product-name { display: block; }
+
+.inventory-action {
+  display: inline-block;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--accent-fill);
+  color: var(--accent);
+}
+
+.inventory-table .inventory-sku-details > td {
+  padding: 0 10px 10px;
+  background: var(--workspace);
+}
+
+.inventory-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+@media (max-width: 550px) {
+  .inventory-filters { padding: 12px 14px; }
+  .inventory-pagination { justify-content: start; }
+}

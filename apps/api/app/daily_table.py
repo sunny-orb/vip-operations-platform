@@ -68,6 +68,52 @@ def normalize_row(row: dict) -> DailyRow:
     return DailyRow(business_date=business_date, **values)
 
 
+def read_feishu_rows(
+    base_token: str, table_id: str, identity: str, columns: tuple[str, ...], *, sort: str | None = None,
+) -> tuple[dict, ...]:
+    args = [
+        "lark-cli", "base", "+record-list", "--as", identity,
+        "--base-token", base_token, "--table-id", table_id,
+        "--format", "ndjson", "--limit", "2000",
+    ]
+    if sort:
+        args.extend(("--sort-json", json.dumps([{"field": sort, "desc": False}], ensure_ascii=False)))
+    for column in columns:
+        args.extend(("--field-id", column))
+
+    rows = []
+    revision = None
+    offset = 0
+    deadline = monotonic() + 20
+    with TemporaryDirectory(prefix="vip-feishu-table-") as temp_dir:
+        while True:
+            output = f"rows-{offset}.ndjson"
+            result = subprocess.run(
+                [*args, "--offset", str(offset), "--output", f"./{output}"],
+                cwd=temp_dir,
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=max(0.01, deadline - monotonic()),
+            )
+            manifest = json.loads(result.stdout)
+            if not set(columns) <= set(manifest["columns"]):
+                raise ValueError("Incomplete Feishu field projection")
+            if offset and manifest["rev"] != revision:
+                raise ValueError("Feishu table changed during collection")
+            revision = manifest["rev"]
+            with (Path(temp_dir) / output).open(encoding="utf-8") as records:
+                page = [json.loads(line, parse_float=Decimal) for line in records]
+            if len(page) != manifest["records_count"]:
+                raise ValueError("Incomplete Feishu page")
+            rows.extend(page)
+            if not manifest["has_more"]:
+                return tuple(rows)
+            if not page or manifest["next_offset"] != offset + len(page):
+                raise ValueError("Invalid Feishu pagination")
+            offset = manifest["next_offset"]
+
+
 class FeishuDailyTable:
     def __init__(self, base_token: str, table_id: str, identity: Literal["user", "bot"]):
         self.base_token = base_token
@@ -75,46 +121,8 @@ class FeishuDailyTable:
         self.identity = identity
 
     def __call__(self) -> tuple[DailyRow, ...]:
-        args = [
-            "lark-cli", "base", "+record-list", "--as", self.identity,
-            "--base-token", self.base_token, "--table-id", self.table_id,
-            "--format", "ndjson", "--limit", "2000",
-            "--sort-json", '[{"field":"日期","desc":false}]',
-        ]
-        for column in COLUMNS.values():
-            args.extend(("--field-id", column))
-
-        rows = []
-        revision = None
-        offset = 0
-        deadline = monotonic() + 20
-        with TemporaryDirectory(prefix="vip-feishu-daily-") as temp_dir:
-            while True:
-                output = f"daily-{offset}.ndjson"
-                result = subprocess.run(
-                    [*args, "--offset", str(offset), "--output", f"./{output}"],
-                    cwd=temp_dir,
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                    timeout=max(0.01, deadline - monotonic()),
-                )
-                manifest = json.loads(result.stdout)
-                if not set(COLUMNS.values()) <= set(manifest["columns"]):
-                    raise ValueError("Incomplete Feishu field projection")
-                if offset and manifest["rev"] != revision:
-                    raise ValueError("Feishu table changed during collection")
-                revision = manifest["rev"]
-                with (Path(temp_dir) / output).open(encoding="utf-8") as records:
-                    page = [normalize_row(json.loads(line, parse_float=Decimal)) for line in records]
-                if len(page) != manifest["records_count"]:
-                    raise ValueError("Incomplete Feishu page")
-                rows.extend(page)
-                if not manifest["has_more"]:
-                    return tuple(rows)
-                if not page or manifest["next_offset"] != offset + len(page):
-                    raise ValueError("Invalid Feishu pagination")
-                offset = manifest["next_offset"]
+        rows = read_feishu_rows(self.base_token, self.table_id, self.identity, tuple(COLUMNS.values()), sort="日期")
+        return tuple(map(normalize_row, rows))
 
 
 @dataclass(frozen=True)

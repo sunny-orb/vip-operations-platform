@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { CockpitResults } from './CockpitResults';
 import type { CockpitResponse } from './cockpit-metrics';
 import { PageHeader } from './ui/DashboardShell';
-import { currentMonth, DateRangeFilter, type DateRange } from './ui/DateRangeFilter';
+import { DateRangeFilter, type DateRange } from './ui/DateRangeFilter';
+import { useDashboardBusinessPeriod } from './ui/OperationsUI';
 
 export function CockpitPage() {
-  const [query, setQuery] = useState(() => ({ range: currentMonth(), refresh: false }));
+  const { range, setRange, latestBusinessDate, setLatestBusinessDate } = useDashboardBusinessPeriod();
+  const [query, setQuery] = useState(() => ({ range, refresh: false }));
   const [data, setData] = useState<CockpitResponse | null>(null);
-  const [latestBusinessDate, setLatestBusinessDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
@@ -25,7 +26,7 @@ export function CockpitPage() {
         const result: CockpitResponse = await response.json();
         if (controller.signal.aborted) return;
         setData(result);
-        setLatestBusinessDate(result.latest_business_date);
+        if (result.latest_business_date) setLatestBusinessDate(result.latest_business_date);
         setFailed(false);
         if (result.refresh_status === 'refreshing') poll = window.setTimeout(() => void load(false), 1000);
       } catch {
@@ -40,12 +41,13 @@ export function CockpitPage() {
       controller.abort();
       window.clearTimeout(poll);
     };
-  }, [query]);
+  }, [query, setLatestBusinessDate]);
 
   function request(range: DateRange, refresh: boolean) {
     if (range.startDate !== query.range.startDate || range.endDate !== query.range.endDate) setData(null);
     setFailed(false);
     setLoading(true);
+    setRange(range);
     setQuery({ range, refresh });
   }
 

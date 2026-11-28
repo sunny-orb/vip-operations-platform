@@ -21,11 +21,25 @@ function rollingRange(preset: 'week' | 'rolling', endDate: string): DateRange {
   return { startDate: start.toISOString().slice(0, 10), endDate };
 }
 
-export function DateRangeFilter({ range, latestBusinessDate, fetchedAt, onQuery, onRefresh, loading }: {
-  range: DateRange; latestBusinessDate?: string | null; fetchedAt?: string | null;
+function sameRange(first: DateRange, second: DateRange) {
+  return first.startDate === second.startDate && first.endDate === second.endDate;
+}
+
+function initialPreset(range: DateRange, latestBusinessDate?: string | null): Preset {
+  const month = currentMonth();
+  if (sameRange(range, month)) return 'month';
+  const anchor = latestBusinessDate ?? month.endDate;
+  if (sameRange(range, rollingRange('week', anchor))) return 'week';
+  if (sameRange(range, rollingRange('rolling', anchor))) return 'rolling';
+  return 'custom';
+}
+
+export function DateRangeFilter({ range, latestBusinessDate, presetAnchorDate, fetchedAt, onQuery, onRefresh, loading }: {
+  range: DateRange; latestBusinessDate?: string | null; presetAnchorDate?: string | null; fetchedAt?: string | null;
   onQuery: (range: DateRange) => void; onRefresh: () => void; loading: boolean;
 }) {
-  const [active, setActive] = useState<Preset>('month');
+  const anchor = latestBusinessDate ?? presetAnchorDate;
+  const [active, setActive] = useState(() => initialPreset(range, anchor));
   const [error, setError] = useState(false);
 
   function select(preset: Preset) {
@@ -33,7 +47,7 @@ export function DateRangeFilter({ range, latestBusinessDate, fetchedAt, onQuery,
     setError(false);
     if (preset === 'month') onQuery(currentMonth());
     if (preset === 'week' || preset === 'rolling') {
-      onQuery(rollingRange(preset, latestBusinessDate ?? currentMonth().endDate));
+      onQuery(rollingRange(preset, anchor ?? currentMonth().endDate));
     }
   }
 

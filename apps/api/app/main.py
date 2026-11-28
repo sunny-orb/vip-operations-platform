@@ -9,6 +9,10 @@ from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app.daily_table import DailyCache, DailyRow, FeishuDailyTable, Metrics, RefreshStatus
+from app.inventory_page import inventory_router
+from app.operations_source import ReadDataset, configured_operations_source
+from app.product_pages import product_router
+from app.returns_page import returns_router
 
 TOTAL_FIELDS = (
     "sales_amount", "sales_units", "net_sales_amount", "net_sales_units",
@@ -115,9 +119,16 @@ def monthly_comparisons(rows: tuple[DailyRow, ...], end: date) -> list[MonthlyCo
     return result
 
 
-def create_app(source: Callable[[], tuple[DailyRow, ...]] | None = None) -> FastAPI:
+def create_app(
+    source: Callable[[], tuple[DailyRow, ...]] | None = None,
+    operations_source: ReadDataset | None = None,
+) -> FastAPI:
     app = FastAPI(title="唯品会商品经营看板")
     cache = DailyCache(source) if source is not None else None
+    read = operations_source if operations_source is not None else configured_operations_source()
+    app.include_router(product_router(read))
+    app.include_router(returns_router(read))
+    app.include_router(inventory_router(read))
 
     @app.get("/api/v1/health")
     def health() -> dict[str, str]:
