@@ -133,3 +133,5 @@ Recharts 适合用 React 组件组合常规图表，Ant Design Charts 提供基�
 ## 部署
 
 `deploy/` 下维护 Docker Compose，包含 Web 静态站和 API。Web 代理同域 `/api/v1` 至 API。数仓和影刀更新由各自的任务运行。测试和生产分别配置环境变量，使用公司 HTTPS 入口。发布时检查 API 健康、访问权限和数据日期，并记录可回退的镜像版本。
+
+业务预览使用独立的唯品 Compose 服务和域名规则，接入公司现有 Traefik。预览包同域提供静态页面和 API，数据源保持待接入，运行配置见 [业务预览](../README.md#业务预览)。

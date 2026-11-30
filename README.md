@@ -27,9 +27,11 @@ docker compose -f deploy/compose.yaml up --build -d --wait
 
 ### 业务预览
 
-候选入口为 `vip-operations.kktree.cn`，发布目录为服务器上的 `/home/songbing/vip-operations-platform`。GitHub Actions 构建并核验 `linux/amd64` 镜像。服务器加载已核验的镜像，使用 [预览 Compose](deploy/compose.preview.yaml) 加入现有 Traefik 网络并注册唯品独立 HTTPS 路由。预览提供五个页面，数据接口返回接入状态。
+入口为 [唯品会业务预览](https://vip-operations.kktree.cn/cockpit)，发布目录为服务器上的 `/home/songbing/vip-operations-platform`。GitHub Actions 构建并核验 `linux/amd64` 镜像。服务器加载已核验的镜像，使用 [预览 Compose](deploy/compose.preview.yaml) 加入现有 Traefik 网络并注册唯品独立 HTTPS 路由。预览提供五个页面，数据接口返回接入状态。
 
 `VIP_PREVIEW_IMAGE` 填本次构建提交对应的镜像标签。发布时用 `docker compose -f compose.preview.yaml --env-file .preview.env up -d --wait --no-build --pull never preview` 启动唯品服务。验收可信 HTTPS、五个页面及 `/api/v1/health`。需要撤回时，使用同一 Compose 和环境文件停止 `preview` 服务。
+
+当前服务器运行目录为 `/home/songbing/vip-operations-platform/business-preview`。本次 GitHub Actions 未能启动，发布使用 [缓存镜像配置](deploy/compose.preview.cached.yaml)，只读挂载先前安装的锁定依赖和本次预览包。操作这一发布实例时，在上述目录执行 Compose，并依次传入 `-f compose.preview.yaml -f compose.preview.cached.yaml --env-file .preview.env`。
 
 ### 本地开发
 

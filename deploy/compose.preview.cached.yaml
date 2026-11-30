@@ -1,0 +1,36 @@
+services:
+  preview:
+    working_dir: /app
+    user: "1015:1015"
+    environment:
+      PYTHONPATH: /app/deps
+    command: ["python3", "-B", "-m", "uvicorn", "preview:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--no-access-log", "--limit-concurrency", "12", "--timeout-keep-alive", "3"]
+    healthcheck:
+      interval: 15s
+      start_period: 25s
+      test: ["CMD", "python3", "-B", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/v1/health', timeout=2).close()"]
+    volumes:
+      - type: bind
+        source: ./app
+        target: /app/app
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./web
+        target: /app/web
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./preview.py
+        target: /app/preview.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../deps
+        target: /app/deps
+        read_only: true
+        bind:
+          create_host_path: false
