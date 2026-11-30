@@ -21,15 +21,19 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag "vip-operations-preview:$GITHUB_SHA" .
       - name: Check pages and the disconnected API
+        shell: bash
         run: |
           docker run --detach --rm --read-only --name vip-preview-smoke \
             --publish 127.0.0.1:18080:8080 "vip-operations-preview:$GITHUB_SHA"
           trap 'docker stop --time 4 vip-preview-smoke >/dev/null' EXIT
           endpoint=http://127.0.0.1:18080
-          curl --fail --silent --show-error --retry 8 --retry-connrefused "$endpoint/api/v1/health" |
-            jq -e '.status == "ok"'
+          health=$(curl --fail --silent --show-error --max-time 3 \
+            --retry 15 --retry-delay 1 --retry-max-time 20 --retry-all-errors \
+            "$endpoint/api/v1/health")
+          jq -e '.status == "ok"' <<< "$health"
           for page in cockpit categories products returns inventory; do
-            curl -fsS "$endpoint/$page" | grep -q 'id="root"'
+            html=$(curl -fsS "$endpoint/$page")
+            grep -q 'id="root"' <<< "$html"
           done
           curl -fsS "$endpoint/api/v1/cockpit?start_date=2026-11-26&end_date=2026-11-26" |
             jq -e '.status == "awaiting_source" and .summary == null'
