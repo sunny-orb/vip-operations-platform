@@ -60,7 +60,7 @@ export function CockpitPage() {
   else if (data?.status === 'empty') message = '所选日期没有记录';
 
   return (
-    <>
+    <div className="cockpit-view">
       <PageHeader
         title="经营驾驶舱"
         description="管理层视角 · 销售表现、库存概况与授权方销售"
@@ -81,6 +81,6 @@ export function CockpitPage() {
           <CockpitResults data={data} singleDay={query.range.startDate === query.range.endDate} />
         )}
       </div>
-    </>
+    </div>
   );
 }

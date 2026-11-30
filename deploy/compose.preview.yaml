@@ -1,0 +1,42 @@
+name: vip-operations-platform
+
+services:
+  preview:
+    image: ${VIP_PREVIEW_IMAGE:?需要指定本次唯品预览镜像}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.25
+    mem_limit: 192m
+    memswap_limit: 192m
+    pids_limit: 32
+    stop_grace_period: 8s
+    networks: [ingress]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-B", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/v1/health', timeout=2).close()"]
+      interval: 60s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+      start_interval: 3s
+    logging:
+      driver: local
+      options:
+        max-size: 1m
+        max-file: "2"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik-network
+      traefik.http.routers.vip-operations.rule: 'Host(`vip-operations.kktree.cn`)'
+      traefik.http.routers.vip-operations.entrypoints: websecure
+      traefik.http.routers.vip-operations.tls: "true"
+      traefik.http.routers.vip-operations.tls.certresolver: myresolver
+      traefik.http.routers.vip-operations.service: vip-operations
+      traefik.http.services.vip-operations.loadbalancer.server.port: "8080"
+
+networks:
+  ingress:
+    external: true
+    name: traefik-network

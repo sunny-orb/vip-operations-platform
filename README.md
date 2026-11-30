@@ -25,6 +25,12 @@ docker compose -f deploy/compose.yaml up --build -d --wait
 
 可用 `VIP_WEB_PORT` 更改本地端口。停止服务使用 `docker compose -f deploy/compose.yaml down`。
 
+### 业务预览
+
+候选入口为 `vip-operations.kktree.cn`，发布目录为服务器上的 `/home/songbing/vip-operations-platform`。GitHub Actions 构建并核验 `linux/amd64` 镜像。服务器加载已核验的镜像，使用 [预览 Compose](deploy/compose.preview.yaml) 加入现有 Traefik 网络并注册唯品独立 HTTPS 路由。预览提供五个页面，数据接口返回接入状态。
+
+`VIP_PREVIEW_IMAGE` 填本次构建提交对应的镜像标签。发布时用 `docker compose -f compose.preview.yaml --env-file .preview.env up -d --wait --no-build --pull never preview` 启动唯品服务。验收可信 HTTPS、五个页面及 `/api/v1/health`。需要撤回时，使用同一 Compose 和环境文件停止 `preview` 服务。
+
 ### 本地开发
 
 需要 Node.js 24、Python 3.12 和 `uv`。在两个终端运行 API 和前端，打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。

@@ -50,10 +50,12 @@ const stockColumns = [
   ['suggested_quantity', '建议补货量'],
 ] as const;
 
+const businessPreview = import.meta.env.MODE === 'business-preview';
+
 const sourceLinks = [
-  ['stock', '实物库存', '聚水潭库存快照', 'https://bi.kktree.cn/#/data_source?tableId=M36DmBym0S'],
-  ['product_status', '前台可售', '数据魔方 · 商品常态表', 'https://bi.kktree.cn/#/data_source'],
-  ['replenishment', '补货建议', '影刀商品总表', 'https://applink.feishu.cn/client/chat/open?openChatId=oc_0bfad851982c9c169b13c0618c54c1b4&position=6'],
+  ['stock', '实物库存', '聚水潭库存快照', businessPreview ? null : 'https://bi.kktree.cn/#/data_source?tableId=M36DmBym0S'],
+  ['product_status', '前台可售', '数据魔方 · 商品常态表', businessPreview ? null : 'https://bi.kktree.cn/#/data_source'],
+  ['replenishment', '补货建议', '影刀商品总表', businessPreview ? null : 'https://applink.feishu.cn/client/chat/open?openChatId=oc_0bfad851982c9c169b13c0618c54c1b4&position=6'],
 ] as const;
 
 const quantity = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
@@ -81,7 +83,7 @@ function SourceStrip({ sources, onRetry }: { sources: InventoryContext['sources'
                 {source.batch_at ? '补货批次' : '库存快照'} {timestamp}
               </span>
             )}
-            <a href={link} target="_blank" rel="noreferrer">{name}</a>
+            {link ? <a href={link} target="_blank" rel="noreferrer">{name}</a> : <span>{name}</span>}
           </section>
         );
       })}

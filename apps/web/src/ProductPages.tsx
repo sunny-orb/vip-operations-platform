@@ -5,6 +5,7 @@ import { MetricCard, Panel } from './ui/DashboardCards';
 import { PageHeader } from './ui/DashboardShell';
 import { DateRangeFilter, type DateRange } from './ui/DateRangeFilter';
 import { SourceStatus, useDashboardBusinessPeriod, usePageData } from './ui/OperationsUI';
+import { chartPalette } from './ui/chart-palette';
 import type { ChartOption } from './ui/EChart';
 import './product-pages.css';
 
@@ -97,17 +98,20 @@ function ProductSalesChart({ title, description, rows, daily = false, selected, 
     },
     xAxis: {
       type: 'category', data: bars.map((row) => row.name),
-      axisLabel: { hideOverlap: true, formatter: daily ? (value: string) => value.slice(5).replace('-', '/') : undefined },
+      axisLabel: { color: chartPalette.label, hideOverlap: true, formatter: daily ? (value: string) => value.slice(5).replace('-', '/') : undefined },
+      axisLine: { lineStyle: { color: chartPalette.line } },
     },
     yAxis: {
       type: 'value', splitNumber: 3,
-      axisLabel: { formatter: (value: number) => String(value / 10000) },
+      axisLabel: { color: chartPalette.label, formatter: (value: number) => String(value / 10000) },
+      splitLine: { lineStyle: { color: chartPalette.line } },
     },
     series: [{
-      type: 'bar', name: '销售额', barMaxWidth: 64, cursor: onSelect ? 'pointer' : 'default', itemStyle: { borderRadius: 3 },
+      type: 'bar', name: '销售额', barMaxWidth: 64, cursor: onSelect ? 'pointer' : 'default',
+      itemStyle: { borderRadius: [5, 5, 0, 0] },
       data: bars.map((row) => ({
         name: row.name, value: Number(row.sales_amount),
-        itemStyle: { color: row.name === selected ? '#2847d6' : '#dce4f2' },
+        itemStyle: { color: row.name === selected ? chartPalette.selected : chartPalette.bar },
       })),
     }],
   }), [bars, daily, onSelect, selected]);
@@ -166,7 +170,7 @@ export function CategoriesPage() {
             <dl className="metrics-grid" aria-label="品类汇总">
               <MetricCard label="分析范围款数" value={format(data.summary.style_count, 'count')}
                 note={data.sources.products === 'ready' ? 'TOP20 与新品去重' : '已匹配 TOP20 · 售龄待接入'} />
-              <MetricCard label="销售额" value={format(data.summary.sales_amount, 'compact')} exactValue={format(data.summary.sales_amount, 'money')} />
+              <MetricCard featured label="销售额" value={format(data.summary.sales_amount, 'compact')} exactValue={format(data.summary.sales_amount, 'money')} />
               <MetricCard label="销量" value={format(data.summary.sales_units, 'count')} />
               <MetricCard label="一级品类数" value={format(data.summary.category_count, 'count')} />
             </dl>
@@ -362,8 +366,10 @@ export function ProductsPage() {
       <div className="dashboard-content">
         <section className="surface dashboard-panel" aria-label="单品筛选">
           <form className="ops-toolbar product-toolbar" onSubmit={lookup}>
-            <label>款号或商品名<input key={query} name="q" type="search" maxLength={100} placeholder="输入款号或商品名" defaultValue={query} /></label>
-            <button type="submit" className="toolbar-button">查询</button>
+            <div className="product-search">
+              <label>款号或商品名<input key={query} name="q" type="search" maxLength={100} placeholder="输入款号或商品名" defaultValue={query} /></label>
+              <button type="submit" className="toolbar-button">查询</button>
+            </div>
             <label>负责人
               <select value={owner} onChange={(event) => update({ owner: event.currentTarget.value, page: '', style_no: '' })}>
                 <option value="">全部负责人</option>
@@ -385,28 +391,33 @@ export function ProductsPage() {
           </form>
         </section>
         {loadingStatus(loading, error, reload)}
-        {data && <>
+        {data && <div className="product-list-notes">
           <SourceNotes sources={data.sources} names={['sales', 'categories', 'products', 'owners']} onRetry={reload} />
           <MappingNote count={data.unmatched_sales_rows} />
-        </>}
+        </div>}
         {currentStyle && <SelectedProduct style={currentStyle} range={range} onClose={closeDetail} />}
         <section className="surface dashboard-panel" aria-label="单品列表">
           <h2 ref={listHeading} tabIndex={-1}>{data?.metadata_only ? '商品与负责人资料' : '单品经营列表'}</h2>
           {data?.metadata_only && <p className="panel-description">销售排名等待商品经营数据，当前展示已维护的类目及负责人记录。</p>}
           {data && data.products.length > 0 ? (
-            <div className="table-scroll product-table">
-              <table className="dashboard-table ops-table">
+            <div className="table-scroll product-table" tabIndex={0} role="region" aria-label="单品经营数据表">
+              <table className="dashboard-table ops-table product-list-table">
                 <thead><tr><th>款号</th><th>类目</th><th>负责人</th><th>范围</th><th>销售额</th><th>销量</th><th>拒退率</th></tr></thead>
                 <tbody>{data.products.map((row) => (
-                  <tr key={row.style_no}>
+                  <tr key={row.style_no} data-selected={currentStyle === row.style_no}>
                     <th scope="row">
                       <button className="product-text-button" type="button" aria-label={`查看 ${row.style_no} 单品明细`}
+                        aria-pressed={currentStyle === row.style_no}
                         onClick={() => update({ style_no: row.style_no })}>{row.style_no}</button>
                       {row.product_name && <small>{row.product_name}</small>}
                     </th>
                     <td>{[row.category_l1, row.category_l2].filter(Boolean).join(' / ') || '未归类'}</td>
                     <td>{row.owner ?? '—'}</td>
-                    <td>{[row.top20 ? 'TOP20' : '', row.new ? `新品 · ${row.age} 天` : ''].filter(Boolean).join(' / ') || '—'}</td>
+                    <td>
+                      {row.top20 && <span className="product-kind" data-kind="top">TOP20</span>}
+                      {row.new && <span className="product-kind" data-kind="new">新品 · {row.age} 天</span>}
+                      {!row.top20 && !row.new && '—'}
+                    </td>
                     <td>{format(row.sales_amount, 'money')}</td><td>{format(row.sales_units, 'count')}</td>
                     <td>{format(row.rejection_rate, 'percent')}</td>
                   </tr>

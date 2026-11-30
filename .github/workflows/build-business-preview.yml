@@ -1,0 +1,47 @@
+name: Build VIP business preview
+
+on:
+  push:
+    branches: [codex/vip-https-preview]
+    paths: ['.github/workflows/build-business-preview.yml', '.dockerignore', 'deploy/**', 'apps/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the preview image
+        run: |
+          docker build --file deploy/Dockerfile.preview \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "vip-operations-preview:$GITHUB_SHA" .
+      - name: Check pages and the disconnected API
+        run: |
+          docker run --detach --rm --read-only --name vip-preview-smoke \
+            --publish 127.0.0.1:18080:8080 "vip-operations-preview:$GITHUB_SHA"
+          trap 'docker stop --time 4 vip-preview-smoke >/dev/null' EXIT
+          endpoint=http://127.0.0.1:18080
+          curl --fail --silent --show-error --retry 8 --retry-connrefused "$endpoint/api/v1/health" |
+            jq -e '.status == "ok"'
+          for page in cockpit categories products returns inventory; do
+            curl -fsS "$endpoint/$page" | grep -q 'id="root"'
+          done
+          curl -fsS "$endpoint/api/v1/cockpit?start_date=2026-11-26&end_date=2026-11-26" |
+            jq -e '.status == "awaiting_source" and .summary == null'
+      - name: Package the verified image
+        run: |
+          mkdir release
+          docker image save "vip-operations-preview:$GITHUB_SHA" | gzip -1 > release/image.tar.gz
+          (cd release && sha256sum image.tar.gz > SHA256SUMS)
+          cp deploy/compose.preview.yaml release/compose.preview.yaml
+          printf '%s\n' "$GITHUB_SHA" > release/revision
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vip-preview-image
+          path: release/
+          retention-days: 1

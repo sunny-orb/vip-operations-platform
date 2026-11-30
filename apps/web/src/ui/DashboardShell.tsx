@@ -4,8 +4,8 @@ import { NavLink } from 'react-router-dom';
 type NavigationPage = { path: string; label: string; section: 'management' | 'operations' };
 
 const navigationSections = [
-  { id: 'management', title: '管理层使用层' },
-  { id: 'operations', title: '运营使用层' },
+  { id: 'management', title: '管理视角' },
+  { id: 'operations', title: '运营视角' },
 ] as const;
 
 export function DashboardShell({ pages, children }: { pages: NavigationPage[]; children: ReactNode }) {
@@ -14,18 +14,15 @@ export function DashboardShell({ pages, children }: { pages: NavigationPage[]; c
       <a className="skip-link" href="#dashboard-main">跳到看板内容</a>
       <aside className="sidebar">
         <header className="sidebar-brand">
-          <strong>唯品会 · 商品经营看板</strong>
-          <span>店铺经营 · 单品分析</span>
+          <strong>商品经营看板</strong>
+          <span>唯品会</span>
         </header>
         <nav className="sidebar-nav" aria-label="看板页面">
           {navigationSections.map(({ id, title }) => (
             <section className="sidebar-group" key={id} aria-labelledby={`nav-${id}`}>
               <h2 id={`nav-${id}`}>{title}</h2>
-              {pages.map((page, index) => page.section === id && (
-                <NavLink key={page.path} to={`/${page.path}`}>
-                  <span className="nav-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                  {page.label}
-                </NavLink>
+              {pages.filter((page) => page.section === id).map((page) => (
+                <NavLink key={page.path} to={`/${page.path}`}>{page.label}</NavLink>
               ))}
             </section>
           ))}

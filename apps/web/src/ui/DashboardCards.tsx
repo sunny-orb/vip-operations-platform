@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 
-export function MetricCard({ label, value, exactValue, note, compact = false, tone }: {
+export function MetricCard({ label, value, exactValue, note, compact = false, featured = false, tone }: {
   label: string; value: ReactNode; exactValue?: string; note?: ReactNode;
-  compact?: boolean; tone?: 'positive' | 'negative';
+  compact?: boolean; featured?: boolean; tone?: 'positive' | 'negative';
 }) {
   return (
-    <div className={`surface metric-card${compact ? ' metric-card--compact' : ''}`}>
+    <div className={`surface metric-card${compact ? ' metric-card--compact' : ''}${featured ? ' metric-card--featured' : ''}`}>
       <dt>{label}</dt>
       <dd title={exactValue}>{value}</dd>
       {note && <dd className="metric-note" data-tone={tone}>{note}</dd>}

@@ -94,7 +94,6 @@
 .returns-action [data-risk="above_threshold"] { color: var(--negative); background: var(--negative-fill); }
 .returns-action [data-risk="within_threshold"] { color: var(--positive); background: var(--positive-fill); }
 .returns-pagination { justify-content: flex-end; align-items: center; margin-top: 12px; }
-.returns-reasons { scroll-margin-top: 96px; }
 .returns-reason-header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
 .returns-primary-reason { background: var(--workspace); }
 .returns-secondary-reason th { text-indent: 12px; }

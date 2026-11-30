@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { format, type Day } from './cockpit-metrics';
 import { Panel } from './ui/DashboardCards';
+import { chartPalette } from './ui/chart-palette';
 import type { ChartOption } from './ui/EChart';
 
 const EChart = lazy(() => import('./ui/EChart'));
@@ -33,15 +34,15 @@ export function CockpitTrend({ days, selectedDate, onSelectDate }: {
     xAxis: {
       type: 'category',
       data: days.map((day) => day.business_date),
-      axisLabel: { formatter: shortDate, hideOverlap: true, color: '#555f70', fontSize: 11 },
+      axisLabel: { formatter: shortDate, hideOverlap: true, color: chartPalette.label, fontSize: 11 },
       axisTick: { show: false },
-      axisLine: { onZero: false, lineStyle: { color: '#dce3ed' } },
+      axisLine: { onZero: false, lineStyle: { color: chartPalette.line } },
     },
     yAxis: {
       type: 'value',
       splitNumber: 3,
-      axisLabel: { formatter: (value: number) => String(value / 10_000), color: '#555f70', fontSize: 11 },
-      splitLine: { lineStyle: { color: '#e7ebf0' } },
+      axisLabel: { formatter: (value: number) => String(value / 10_000), color: chartPalette.label, fontSize: 11 },
+      splitLine: { lineStyle: { color: chartPalette.line } },
     },
     series: [{
       type: 'bar',
@@ -49,12 +50,12 @@ export function CockpitTrend({ days, selectedDate, onSelectDate }: {
       cursor: 'pointer',
       barMaxWidth: 54,
       barMinHeight: 2,
-      itemStyle: { borderRadius: 3 },
-      emphasis: { itemStyle: { color: '#8198ed' } },
+      itemStyle: { borderRadius: [5, 5, 0, 0] },
+      emphasis: { itemStyle: { color: chartPalette.hover } },
       data: days.map((day) => ({
         name: day.business_date,
         value: day.sales_amount === null ? null : Number(day.sales_amount),
-        itemStyle: { color: day.business_date === selectedDate ? '#2847d6' : '#dce4f2' },
+        itemStyle: { color: day.business_date === selectedDate ? chartPalette.selected : chartPalette.bar },
       })),
     }],
   }), [days, selectedDate]);

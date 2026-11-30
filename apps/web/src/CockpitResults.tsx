@@ -12,8 +12,8 @@ function MonthlyComparison({ months }: { months: CockpitResponse['monthly_compar
   return (
     <Panel title={year ? `月度同比（${year - 1} vs ${year}）` : '月度同比'} className="comparison-panel">
       {months.length > 0 ? (
-        <div className="table-scroll">
-          <table className="dashboard-table monthly-table">
+        <div className="table-scroll monthly-table" tabIndex={0} role="region" aria-label="月度同比数据表">
+          <table className="dashboard-table">
             <thead>
               <tr>
                 <th scope="col">月份</th><th scope="col">{year - 1} 销售额</th><th scope="col">{year} 销售额</th>
@@ -50,6 +50,7 @@ export function CockpitResults({ data, singleDay }: { data: CockpitResponse; sin
     <>
       <dl className="metrics-grid" aria-label="核心经营指标">
         <MetricCard
+          featured
           label="销售额（筛选区间）"
           value={format(summary.sales_amount, 'compact')}
           exactValue={format(summary.sales_amount, 'money')}
