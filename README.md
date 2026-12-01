@@ -39,7 +39,7 @@ npm --prefix apps/web run dev -- --mode business-preview
 
 用户已选定绿色居中卡片布局，品牌、说明和登录操作统一收在卡片内。五个方案及 Playground 保存在本地 `codex/login-playground-20261201` 分支（`476f095`），当前发布分支移除原型和切换入口，仅保留实际飞书登录页。
 
-飞书授权页的应用图标由飞书开放平台单独管理。与登录页绿色 VIP 标识一致的上传文件为 `assets/branding/feishu-app-icon.png`（512 × 512），矢量源文件为同目录 SVG；前端部署不会自动替换飞书后台的图标。
+飞书应用沿用平台自带的粉色方块图标，不替换为网站登录页的绿色 VIP 标识。授权页图标由飞书 CDN 提供；曾出现加载失败，重新打开授权页后默认图标正常显示。
 
 ### Docker Compose
 
