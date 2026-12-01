@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { currentMonth, type DateRange } from './DateRangeFilter';
 import './operations.css';
+import { apiFetch } from '../api-fetch';
 
 const DashboardPeriod = createContext<{
   range: DateRange;
@@ -43,7 +44,7 @@ export function usePageData<T>(path: string | null) {
 
     async function load() {
       try {
-        const response = await fetch(requestPath, { signal: controller.signal });
+        const response = await apiFetch(requestPath, { signal: controller.signal });
         if (!response.ok) throw new Error(`Request failed (${response.status})`);
         const data: T = await response.json();
         if (!controller.signal.aborted) setResult({ path: requestPath, attempt, data, error: false });

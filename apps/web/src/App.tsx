@@ -1,13 +1,15 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { CockpitPage } from './CockpitPage';
 import { DashboardShell } from './ui/DashboardShell';
 import { DashboardRangeProvider } from './ui/OperationsUI';
+import { AuthProvider, LoginPage, RequireAuth } from './auth';
 
 const CategoriesPage = lazy(() => import('./ProductPages').then(({ CategoriesPage }) => ({ default: CategoriesPage })));
 const ProductsPage = lazy(() => import('./ProductPages').then(({ ProductsPage }) => ({ default: ProductsPage })));
 const ReturnsPage = lazy(() => import('./ReturnsPage').then(({ ReturnsPage }) => ({ default: ReturnsPage })));
 const InventoryPage = lazy(() => import('./InventoryPage').then(({ InventoryPage }) => ({ default: InventoryPage })));
+const LoginPlayground = import.meta.env.DEV ? lazy(() => import('./LoginPlayground.prototype')) : null;
 
 const pages = [
   { path: 'cockpit', label: '经营驾驶舱', section: 'management', component: CockpitPage },
@@ -18,6 +20,25 @@ const pages = [
 ] as const;
 
 export function App() {
+  return (
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<LoginEntry />} />
+        <Route path="/*" element={<RequireAuth><Dashboard /></RequireAuth>} />
+      </Routes>
+    </AuthProvider>
+  );
+}
+
+function LoginEntry() {
+  const [params] = useSearchParams();
+  if (LoginPlayground && params.get('playground') === '1') {
+    return <Suspense fallback={<p className="auth-status">正在打开设计预览…</p>}><LoginPlayground /></Suspense>;
+  }
+  return <LoginPage />;
+}
+
+function Dashboard() {
   return (
     <DashboardRangeProvider>
       <DashboardShell pages={[...pages]}>

@@ -1,0 +1,6 @@
+# 与 compose.yaml 一起使用；凭证仍从根目录 .env 注入。
+# 独立覆盖公开入口，避免把本地开发回调地址带入线上容器。
+services:
+  api:
+    environment:
+      VIP_REDIRECT_URI: https://vip-operations.kktree.cn/api/v1/auth/feishu/callback

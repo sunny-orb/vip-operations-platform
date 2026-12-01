@@ -10,6 +10,7 @@ dist/
 *.tsbuildinfo
 /attachments/
 /local-data/
+/local-data
 /唯品商品经营看板.html
 /唯品数据看板.html
 /唯品分析逻辑.md

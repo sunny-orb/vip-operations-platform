@@ -5,6 +5,7 @@ from threading import Event
 from time import monotonic, sleep
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from app.daily_table import DailyRow, SHANGHAI
@@ -12,13 +13,28 @@ from app.main import create_app
 from app.operations_source import Dataset, OperationsSource
 from app.scheduled_operations import ScheduledOperationsSource, SyncRule
 
+
+@pytest.fixture(autouse=True)
+def configure_login(monkeypatch, tmp_path):
+    monkeypatch.setenv("VIP_APP_ID", "cli_test")
+    monkeypatch.setenv("VIP_APP_SECRET", "test-secret")
+    monkeypatch.setenv("VIP_REDIRECT_URI", "http://127.0.0.1:5174/api/v1/auth/feishu/callback")
+    monkeypatch.setenv("VIP_AUTH_DB_PATH", str(tmp_path / "auth.sqlite3"))
+
+
+def login_cookies(app):
+    auth = app.state.auth
+    token = auth.store.create_session({"open_id": "ou_test", "tenant_key": "test", "name": "测试", "avatar_url": ""}, 259200)
+    return {auth.session_cookie: token}
+
+
 def get(path: str, params: dict[str, str] | None = None, *, app=None) -> httpx.Response:
     if app is None:
         app = create_app()
 
     async def request():
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=login_cookies(app)) as client:
             return await client.get(path, params=params)
 
     return asyncio.run(request())
@@ -81,7 +97,8 @@ def test_scheduled_cockpit_reuses_the_snapshot_even_when_the_page_refreshes():
         return (DailyRow(business_date=date(2026, 11, 29), sales_amount=Decimal("75")),)
 
     params = {"start_date": "2026-11-29", "end_date": "2026-11-29"}
-    with TestClient(create_app(source, daily_sync_at=time(10, 30))) as client:
+    app = create_app(source, daily_sync_at=time(10, 30))
+    with TestClient(app, cookies=login_cookies(app)) as client:
         assert started.wait(2)
         try:
             waiting = client.get("/api/v1/cockpit", params=params).json()
@@ -157,7 +174,8 @@ def test_data_status_reports_next_retry_for_both_schedulers():
 
     regular_time = (datetime.now(SHANGHAI) + timedelta(hours=1)).time()
     read = ScheduledOperationsSource(lambda *_: Dataset("unavailable"), {"categories": SyncRule(regular_time)})
-    with TestClient(create_app(failed_daily, read, daily_sync_at=regular_time)) as client:
+    app = create_app(failed_daily, read, daily_sync_at=regular_time)
+    with TestClient(app, cookies=login_cookies(app)) as client:
         deadline = monotonic() + 3
         while True:
             sources = {row["id"]: row for row in client.get("/api/v1/data-status").json()["sources"]}

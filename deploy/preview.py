@@ -8,7 +8,7 @@ from app.main import create_app
 from app.operations_source import OperationsSource
 
 web_root = Path(__file__).resolve().parent / "web"
-pages = {"", "cockpit", "categories", "products", "returns", "inventory"}
+pages = {"", "login", "cockpit", "categories", "products", "returns", "inventory"}
 
 app = create_app(operations_source=OperationsSource())
 app.mount("/assets", StaticFiles(directory=web_root / "assets"), name="assets")

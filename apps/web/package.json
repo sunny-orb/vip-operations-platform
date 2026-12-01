@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --strictPort",
     "check": "tsc --noEmit",
+    "test:auth": "node --test tests/auth-proxy.test.mjs",
     "build": "npm run check && vite build"
   },
   "dependencies": {

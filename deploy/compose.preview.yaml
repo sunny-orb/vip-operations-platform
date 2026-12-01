@@ -3,6 +3,15 @@ name: vip-operations-platform
 services:
   preview:
     image: ${VIP_PREVIEW_IMAGE:?需要指定本次唯品预览镜像}
+    environment:
+      VIP_APP_ID: ${VIP_APP_ID:-}
+      VIP_APP_SECRET: ${VIP_APP_SECRET:-}
+      VIP_SESSION_TTL_SECONDS: ${VIP_SESSION_TTL_SECONDS:-259200}
+      VIP_OAUTH_PKCE_ENABLED: ${VIP_OAUTH_PKCE_ENABLED:-false}
+      VIP_AUTH_DB_PATH: /var/lib/vip/auth.sqlite3
+      VIP_REDIRECT_URI: https://vip-operations.kktree.cn/api/v1/auth/feishu/callback
+    volumes:
+      - vip_preview_auth:/var/lib/vip
     restart: unless-stopped
     init: true
     read_only: true
@@ -40,3 +49,6 @@ networks:
   ingress:
     external: true
     name: traefik-network
+
+volumes:
+  vip_preview_auth:

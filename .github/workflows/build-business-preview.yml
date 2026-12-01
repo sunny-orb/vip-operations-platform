@@ -20,10 +20,14 @@ jobs:
           docker build --file deploy/Dockerfile.preview \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag "vip-operations-preview:$GITHUB_SHA" .
-      - name: Check pages and the disconnected API
+      - name: Check pages and authenticated API protection
         shell: bash
         run: |
           docker run --detach --rm --read-only --name vip-preview-smoke \
+            --volume /var/lib/vip \
+            --env VIP_APP_ID=cli_smoke_test --env VIP_APP_SECRET=smoke-test-only \
+            --env VIP_REDIRECT_URI=https://vip-operations.kktree.cn/api/v1/auth/feishu/callback \
+            --env VIP_AUTH_DB_PATH=/var/lib/vip/auth.sqlite3 \
             --publish 127.0.0.1:18080:8080 "vip-operations-preview:$GITHUB_SHA"
           trap 'docker stop --time 4 vip-preview-smoke >/dev/null' EXIT
           endpoint=http://127.0.0.1:18080
@@ -31,12 +35,14 @@ jobs:
             --retry 15 --retry-delay 1 --retry-max-time 20 --retry-all-errors \
             "$endpoint/api/v1/health")
           jq -e '.status == "ok"' <<< "$health"
-          for page in cockpit categories products returns inventory; do
+          for page in login cockpit categories products returns inventory; do
             html=$(curl -fsS "$endpoint/$page")
             grep -q 'id="root"' <<< "$html"
           done
-          curl -fsS "$endpoint/api/v1/cockpit?start_date=2026-11-26&end_date=2026-11-26" |
-            jq -e '.status == "awaiting_source" and .summary == null'
+          curl -fsS "$endpoint/api/v1/auth/session" | jq -e '.configured == true and .user == null'
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            "$endpoint/api/v1/cockpit?start_date=2026-11-26&end_date=2026-11-26")
+          test "$status" = 401
       - name: Package the verified image
         run: |
           mkdir release

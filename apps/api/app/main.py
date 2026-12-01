@@ -9,6 +9,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
+from app.auth import AuthService, install_auth
 
 from app.daily_table import DailyCache, DailyRow, FeishuDailyTable, Metrics, RefreshStatus, SHANGHAI, next_daily_sync, run_daily_sync
 from app.inventory_page import ProductStatusSummary, inventory_router, summarize_product_status
@@ -128,7 +129,7 @@ def monthly_comparisons(rows: tuple[DailyRow, ...], end: date) -> list[MonthlyCo
 def create_app(
     source: Callable[[], tuple[DailyRow, ...]] | None = None,
     operations_source: ReadDataset | None = None,
-    *, daily_sync_at: time | None = None,
+    *, daily_sync_at: time | None = None, auth: AuthService | None = None,
 ) -> FastAPI:
     cache = DailyCache(source) if source is not None else None
     read = operations_source if operations_source is not None else configured_scheduled_operations()
@@ -150,6 +151,7 @@ def create_app(
                     await task
 
     app = FastAPI(title="唯品会商品经营看板", lifespan=lifespan)
+    install_auth(app, auth)
     app.include_router(product_router(read))
     app.include_router(returns_router(read))
     app.include_router(inventory_router(read))

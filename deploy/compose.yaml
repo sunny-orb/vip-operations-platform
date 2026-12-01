@@ -2,6 +2,12 @@ name: vip-operations-platform
 
 services:
   api:
+    env_file:
+      - ../.env
+    environment:
+      VIP_AUTH_DB_PATH: /var/lib/vip/auth.sqlite3
+    volumes:
+      - vip_auth:/var/lib/vip
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
@@ -19,3 +25,6 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${VIP_WEB_PORT:-8080}:80"
+
+volumes:
+  vip_auth:

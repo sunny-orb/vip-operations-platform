@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from './api-fetch';
 import { CockpitResults } from './CockpitResults';
 import type { CockpitResponse } from './cockpit-metrics';
 import { PageHeader } from './ui/DashboardShell';
@@ -21,7 +22,7 @@ export function CockpitPage() {
       const params = new URLSearchParams({ start_date: range.startDate, end_date: range.endDate });
       if (refresh) params.set('refresh', 'true');
       try {
-        const response = await fetch(`/api/v1/cockpit?${params}`, { signal: controller.signal });
+        const response = await apiFetch(`/api/v1/cockpit?${params}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`Cockpit request failed (${response.status})`);
         const result: CockpitResponse = await response.json();
         if (controller.signal.aborted) return;

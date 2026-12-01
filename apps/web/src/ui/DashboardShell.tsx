@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { DataUpdates } from './DataUpdates';
+import { AccountMenu } from '../auth';
 
 const navigationIcons = {
   cockpit: <path d="M3 17v-4m5 4V9m5 8V6m5 11V3M2 20h18" />,
@@ -47,6 +48,7 @@ export function DashboardShell({ pages, children }: { pages: NavigationPage[]; c
             </section>
           ))}
         </nav>
+        <AccountMenu />
         <footer className="sidebar-footer">
           <button
             className="sidebar-toggle"
