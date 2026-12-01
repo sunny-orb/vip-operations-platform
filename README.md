@@ -35,9 +35,9 @@ npm --prefix apps/web run dev -- --mode business-preview
 
 开发端口读取 `.env` 的 `VIP_DEV_WEB_PORT=5174`、`VIP_DEV_API_PORT=18084`，修改配置后重启服务。前端仅从根目录加载开发代理变量，不向浏览器暴露应用密钥。新建环境可先复制 `.env.example` 为 `.env`，凭据文件权限设为 `0600`。
 
-### 登录页设计预览
+### 登录页设计归档
 
-本地开发服务启动后，打开 [登录页 Playground](http://127.0.0.1:5174/login?playground=1&variant=A)。提供 A 简约留白、B 森林双栏、C 品牌洋红、D 夜航工作台、E 暖纸编辑五个方案，可切换桌面／手机尺寸、全屏查看、用左右方向键切换、标记候选和复制方案链接。候选只在当前页面保留。A 版按用户反馈恢复绿色，将品牌、说明和操作统一收在居中卡片内，与实际登录页共用布局；其余方案保留用于对比。预览里的登录按钮只演示反馈，不发起授权。原型组件只在开发模式加载，生产构建不包含预览界面。
+用户已选定绿色居中卡片布局，品牌、说明和登录操作统一收在卡片内。五个方案及 Playground 保存在本地 `codex/login-playground-20261201` 分支（`476f095`），当前发布分支移除原型和切换入口，仅保留实际飞书登录页。
 
 ### Docker Compose
 
@@ -58,6 +58,8 @@ docker compose -f deploy/compose.yaml up --build -d --wait
 当前服务器运行目录为 `/home/songbing/vip-operations-platform/business-preview`。本次 GitHub Actions 未能启动，发布使用 [缓存镜像配置](deploy/compose.preview.cached.yaml)，只读挂载先前安装的锁定依赖和本次预览包。操作这一发布实例时，在上述目录执行 Compose，并依次传入 `-f compose.preview.yaml -f compose.preview.cached.yaml --env-file .preview.env`。
 
 接入登录后，缓存发布还需增加 `--env-file ../.env`（放在 `.preview.env` 之前）。完整镜像使用已初始化为 UID 10001 的 `vip_preview_auth` 会话卷；缓存模式改为 `../local-data/auth` 的可写独立绑定目录，发布前需由运行用户 UID 1015 创建并设为 0700。两种模式的数据库都位于 `/var/lib/vip/auth.sqlite3`，保留三天会话并支持重启。旧版缓存 `deps` 的生产依赖可能不含 `httpx`，不能直接沿用：需按当前 `apps/api/uv.lock` 在相同 Linux/Python 环境重建依赖，并在实际缓存镜像中验收 `import httpx` 后再发布。此轮未操作线上发布。
+
+独立发布目录可通过 `.preview.env` 中的 `VIP_PREVIEW_DEPS_DIR` 和 `VIP_PREVIEW_AUTH_DIR` 指定锁定依赖与持久会话目录的绝对路径，默认值继续兼容原有布局。会话目录须在容器重建和版本切换时保留。
 
 ### 本地开发
 
