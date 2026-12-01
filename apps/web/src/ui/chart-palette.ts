@@ -1,7 +1,7 @@
 export const chartPalette = {
-  selected: '#046d52',
-  bar: '#80bfaa',
-  hover: '#349b7c',
-  label: '#526761',
-  line: '#dce7e5',
+  selected: '#3a7253',
+  bar: '#719e81',
+  hover: '#518366',
+  label: '#546058',
+  line: '#e6ebe4',
 };

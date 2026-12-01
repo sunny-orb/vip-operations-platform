@@ -3,7 +3,6 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
-  margin-bottom: 14px;
 }
 
 .ops-toolbar label {
@@ -15,13 +14,15 @@
 }
 
 .ops-toolbar :is(input, select) {
-  min-height: 34px;
+  min-height: 36px;
+  min-width: 0;
   max-width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--background);
   color: var(--foreground);
+  font: inherit;
 }
 
 .ops-toolbar :is(input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -40,11 +41,85 @@
 
 .ops-source-label { padding: 2px 7px; border-radius: 999px; background: var(--muted); }
 .ops-source-status[data-status="ready"] .ops-source-label { background: var(--positive-fill); color: var(--positive); }
-.ops-source-status:is([data-status="awaiting_source"], [data-status="awaiting_sync"], [data-status="pending"], [data-status="partial"]) .ops-source-label {
+.ops-source-status:is([data-status="awaiting_source"], [data-status="awaiting_rules"], [data-status="awaiting_sync"], [data-status="pending"], [data-status="partial"]) .ops-source-label {
   background: var(--warning-fill);
   color: var(--warning);
 }
 .ops-source-status:is([data-status="stale"], [data-status="unavailable"], [data-status="failed"]) .ops-source-label {
   background: var(--negative-fill);
   color: var(--negative);
+}
+
+.data-updates {
+  --dialog-gutter: 24px;
+  inset-block: 0;
+  inset-inline: var(--sidebar-width, 0px) 0;
+  width: min(1080px, calc(100% - var(--sidebar-width, 0px) - 2 * var(--dialog-gutter)));
+  height: 581px;
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--dialog-gutter));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 18px 54px rgb(24 42 32 / 14%);
+}
+.data-updates[open] { display: flex; flex-direction: column; }
+.data-updates::backdrop { background: rgb(24 42 32 / 22%); }
+.data-updates-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--surface-border);
+}
+.data-updates-header h2 { margin: 0; font-size: 19px; }
+.data-updates-close {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  background: transparent;
+  font-size: 23px;
+  line-height: 1;
+}
+.data-updates-close:hover { background: var(--muted); color: var(--heading); }
+.data-updates-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 24px 24px;
+}
+.data-updates-body > p { margin: 0; color: var(--muted-foreground); }
+.data-updates-body > .table-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.data-updates-error { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.data-updates-table { border-collapse: separate; border-spacing: 0; text-align: left; }
+.data-updates-table :is(th, td) { padding: 11px 16px; font-size: 14px; }
+.data-updates-table thead th { position: sticky; inset-block-start: 0; z-index: 1; }
+.data-updates-table tbody th { font-weight: 550; }
+.data-updates-source-link { color: var(--accent-dark); text-underline-offset: 3px; }
+.data-updates-table th small { display: block; color: var(--muted-foreground); font-size: 12px; white-space: normal; }
+.data-updates-table th code { font-size: inherit; font-weight: 400; overflow-wrap: anywhere; }
+.data-updates-status { display: inline-block; padding: 2px 7px; border-radius: 999px; background: var(--muted); }
+.data-updates-status[data-status="current"] { background: var(--positive-fill); color: var(--positive); }
+.data-updates-status[data-status="stale"] { background: var(--negative-fill); color: var(--negative); }
+
+@media (max-width: 600px) {
+  .data-updates { --dialog-gutter: 12px; }
+  .data-updates-header { padding: 6px 12px; }
+  .data-updates-close { width: 44px; height: 44px; }
+  .data-updates-body { padding: 10px 12px 12px; }
+  .data-updates-table :is(th, td) { padding: 9px 10px; font-size: 13px; }
+  .data-updates-table tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
+  .data-updates-table thead th:first-child { z-index: 2; }
+  .data-updates-table tbody th { max-width: 125px; background: var(--background); white-space: normal; }
+  .data-updates-table tbody tr:nth-child(even) th { background: var(--table-stripe); }
 }

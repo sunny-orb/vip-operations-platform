@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 Status = Literal["ready", "empty", "awaiting_source", "unavailable"]
 Risk = Literal["above_threshold", "within_threshold", "unknown"]
 Coverage = Literal["complete", "partial", "unknown"]
-SUBTOTAL_LABELS = {"合计", "小计", "总计"}
+SUBTOTAL_LABELS = {"合计", "小计", "总计", "全部原因"}
 
 
 class SalesRow(BaseModel):
@@ -99,7 +99,7 @@ class ReasonGroup(ReasonMetric):
 
 
 class ReasonsResult(BaseModel):
-    status: Status
+    status: Status | Literal["awaiting_rules"]
     start_date: date
     end_date: date
     style_no: str
@@ -329,13 +329,28 @@ def returns_router(read: ReadDataset) -> APIRouter:
     def reasons(response: Response, style_no: str, start_date: date, end_date: date) -> ReasonsResult:
         check_period(start_date, end_date)
         response.headers["Cache-Control"] = "no-store"
+        style_no = style_no.strip().upper()
         period = {"start_date": start_date, "end_date": end_date, "style_no": style_no}
-        source = read("return_reasons")
+        scope = WarehouseScope(periods=((start_date, end_date),), style_no=style_no)
+        source = read("return_reasons", scope)
+        if source.status == "awaiting_source" and source.business_date is not None:
+            return ReasonsResult(status="awaiting_rules", **period)
         if source.status != "ready":
             return ReasonsResult(status=source.status, **period)
-        sales_scope = WarehouseScope(periods=((start_date, end_date),), style_no=style_no)
-        sales = period_data(read("sales", sales_scope), start_date, end_date, Decimal("0.30"), style_no)[1].get(style_no)
         try:
+            if source.scoped:
+                if not source.rows:
+                    return ReasonsResult(status="empty", **period)
+                totals = [row for row in source.rows if row["reason_l1"] == row["reason_l2"] == "全部原因"]
+                if len(totals) != 1 or len({row["granularity"] for row in source.rows}) != 1:
+                    raise ValueError("Expected one total from one BWD period")
+                total = totals[0]
+                sales = style_metrics([SalesRow(
+                    business_date=end_date, style_no=style_no, sales_units=total["sales_units"],
+                    rejection_units=total["units"], rejection_amount=total["amount"],
+                )])
+            else:
+                sales = period_data(read("sales", scope), start_date, end_date, Decimal("0.30"), style_no)[1].get(style_no)
             groups, incomplete = reason_groups(source.rows, style_no, start_date, end_date, sales)
         except (KeyError, TypeError, ValueError):
             logger.warning("无法核对拒退原因数据的窗口、字段或业务主键")
@@ -344,6 +359,8 @@ def returns_router(read: ReadDataset) -> APIRouter:
             return ReasonsResult(status="empty", **period)
         total = sales.rejection_units if sales else None
         reported = complete_sum([group.units for group in groups])
+        if source.scoped and sales.rejection_amount is not None:
+            incomplete = incomplete or complete_sum([group.amount for group in groups]) != sales.rejection_amount
         coverage: Coverage = "unknown"
         if incomplete or (total is not None and reported is not None and total != reported):
             coverage = "partial"

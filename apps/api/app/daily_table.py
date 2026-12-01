@@ -1,10 +1,11 @@
+import asyncio
 import json
 import logging
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +17,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
+SYNC_RETRY_DELAY = timedelta(minutes=5)
 logger = logging.getLogger(__name__)
 
 COLUMNS = {
@@ -138,6 +140,7 @@ RefreshStatus = Literal["current", "refreshing", "stale", "unavailable"]
 class CacheRead:
     snapshot: Snapshot | None
     status: RefreshStatus
+    retry_at: datetime | None = None
 
 
 class DailyCache:
@@ -154,17 +157,28 @@ class DailyCache:
             if not refresh and self._in_flight is None and monotonic() < self._next_refresh:
                 return self._latest
 
-            if self._in_flight is None:
-                job: Future[CacheRead] = Future()
-                self._in_flight = job
-                Thread(target=self._load, args=(job,), daemon=True).start()
-            else:
-                job = self._in_flight
+            job = self._start_refresh_locked()
 
             if self._latest.snapshot is not None and not refresh:
                 return CacheRead(self._latest.snapshot, "refreshing")
 
         return job.result()
+
+    def peek(self) -> CacheRead:
+        with self._lock:
+            if self._in_flight is not None:
+                return CacheRead(self._latest.snapshot, "refreshing")
+            return self._latest
+
+    def start_refresh(self) -> Future[CacheRead]:
+        with self._lock:
+            return self._start_refresh_locked()
+
+    def _start_refresh_locked(self) -> Future[CacheRead]:
+        if self._in_flight is None:
+            self._in_flight = Future()
+            Thread(target=self._load, args=(self._in_flight,), daemon=True).start()
+        return self._in_flight
 
     def _load(self, job: Future[CacheRead]) -> None:
         try:
@@ -176,7 +190,8 @@ class DailyCache:
             logger.warning("Feishu daily table refresh failed (%s)", type(error).__name__)
             with self._lock:
                 previous = self._latest.snapshot
-                self._finish(job, CacheRead(previous, "stale" if previous else "unavailable"), 30)
+                retry_at = datetime.now(SHANGHAI) + SYNC_RETRY_DELAY
+                self._finish(job, CacheRead(previous, "stale" if previous else "unavailable", retry_at), 30)
         else:
             with self._lock:
                 self._finish(job, CacheRead(snapshot, "current"), self._ttl)
@@ -186,3 +201,17 @@ class DailyCache:
         self._next_refresh = monotonic() + delay
         self._in_flight = None
         job.set_result(result)
+
+
+def next_daily_sync(now: datetime, at: time) -> datetime:
+    local_now = now.astimezone(SHANGHAI)
+    scheduled = datetime.combine(local_now.date(), at, tzinfo=SHANGHAI)
+    return scheduled if scheduled > local_now else scheduled + timedelta(days=1)
+
+
+async def run_daily_sync(cache: DailyCache, at: time) -> None:
+    while True:
+        result = await asyncio.shield(asyncio.wrap_future(cache.start_refresh()))
+        now = datetime.now(SHANGHAI)
+        due = result.retry_at or next_daily_sync(now, at)
+        await asyncio.sleep(max(0, (due - now).total_seconds()))

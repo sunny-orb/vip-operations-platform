@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { format } from './cockpit-metrics';
-import { MetricCard, Panel } from './ui/DashboardCards';
+import { MetricCard, MetricStrip, Panel, TableScroll } from './ui/DashboardCards';
 import { PageHeader } from './ui/DashboardShell';
 import { currentMonth, type DateRange } from './ui/DateRangeFilter';
 import { SourceStatus, usePageData } from './ui/OperationsUI';
@@ -53,7 +53,7 @@ type ReturnsData = {
 };
 type ReasonMetric = { label: string; units: Value; amount: Value; share: Value; rejection_rate: Value };
 type ReasonsData = {
-  status: SourceState;
+  status: SourceState | 'awaiting_rules';
   coverage: 'complete' | 'partial' | 'unknown';
   reported_units: Value;
   rejection_units: Value;
@@ -127,7 +127,7 @@ function ReturnsFilters({ draft, setDraft, end, coverage, loading, onApply, onPr
 }) {
   return (
     <Panel title="统计范围">
-      <form className="returns-filter" aria-label="筛选退货率" onSubmit={onApply}>
+      <form className="ops-toolbar returns-filter" aria-label="筛选退货率" onSubmit={onApply}>
         <fieldset>
           <legend>统计期</legend>
           <div className="returns-presets" role="group" aria-label="快速选择统计期">
@@ -163,7 +163,7 @@ function ReturnsFilters({ draft, setDraft, end, coverage, loading, onApply, onPr
             onChange={(event) => setDraft({ ...draft, search: event.target.value })} /></label>
           <label>数量拒退率红线（%）<input required type="number" min="0" max="100" step="0.01" value={draft.threshold}
             onChange={(event) => setDraft({ ...draft, threshold: event.target.value })} /></label>
-          <button className="toolbar-button returns-apply" type="submit" disabled={loading}>查询</button>
+          <button className="toolbar-button" type="submit" disabled={loading}>查询</button>
         </div>
       </form>
     </Panel>
@@ -184,13 +184,13 @@ function SummaryCards({ current, comparison, threshold }: Pick<ReturnsData, 'cur
   const prior = comparison.summary;
   const countNote = now && now.styles_with_rate < now.style_count
     ? `已核 ${now.styles_with_rate} / ${now.style_count} 款` : `红线 ${format(threshold, 'percent')}`;
-  return <dl className="metrics-grid returns-summary" aria-label="统计期退货率指标">
+  return <MetricStrip label="统计期退货率指标" columns={3}>
     <MetricCard label="超红线款数" value={format(now?.over_threshold_products ?? null, 'count')} note={countNote} />
     <MetricCard label="最高数量拒退率" value={format(now?.highest_rejection_rate ?? null, 'percent')}
       note={prior ? `对比期 ${format(prior.highest_rejection_rate, 'percent')}` : undefined} />
     <MetricCard label="拒退件数合计" value={format(now?.rejection_units ?? null, 'count')}
       note={prior ? `对比期 ${format(prior.rejection_units, 'count')}` : undefined} />
-  </dl>;
+  </MetricStrip>;
 }
 
 function ReturnTable({ data, onOpen, selected, detailsId }: {
@@ -199,7 +199,7 @@ function ReturnTable({ data, onOpen, selected, detailsId }: {
   selected: string | null;
   detailsId: string;
 }) {
-  return <div className="table-scroll" tabIndex={0} role="region" aria-label="按款比较两期退货指标">
+  return <TableScroll label="按款比较两期退货指标" className="returns-table-scroll">
     <table className="dashboard-table ops-table returns-table">
       <thead>
         <tr>
@@ -228,7 +228,7 @@ function ReturnTable({ data, onOpen, selected, detailsId }: {
         </tr>)}
       </tbody>
     </table>
-  </div>;
+  </TableScroll>;
 }
 
 function ReasonTable({ data }: { data: ReasonsData }) {
@@ -244,13 +244,13 @@ function ReasonTable({ data }: { data: ReasonsData }) {
     addRow(JSON.stringify([group.label]), group, true);
     for (const child of group.children) addRow(JSON.stringify([group.label, child.label]), child, false);
   }
-  return <div className="table-scroll" role="region" tabIndex={0} aria-label="一级和二级拒退原因">
+  return <TableScroll label="一级和二级拒退原因" className="returns-table-scroll">
     <table className="dashboard-table ops-table returns-reason-table">
       <thead><tr><th scope="col">原因</th><th scope="col">件数</th><th scope="col">占比</th>
         <th scope="col">拒退率</th><th scope="col">金额</th></tr></thead>
       <tbody>{rows}</tbody>
     </table>
-  </div>;
+  </TableScroll>;
 }
 
 function ReturnReasons({ style, periods, onClose, detailsId }: {

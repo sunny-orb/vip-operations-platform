@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { changeTone, format, type MetricValue } from './cockpit-metrics';
-import { MetricCard, Panel } from './ui/DashboardCards';
+import { MetricCard, MetricStrip, Panel, TableScroll } from './ui/DashboardCards';
 import { PageHeader } from './ui/DashboardShell';
 import { DateRangeFilter, type DateRange } from './ui/DateRangeFilter';
 import { SourceStatus, useDashboardBusinessPeriod, usePageData } from './ui/OperationsUI';
@@ -48,8 +48,8 @@ type ProductDetail = {
 };
 
 const sourceNames: Record<string, string> = {
-  sales: '商品经营数仓', categories: '飞书类目维护表', products: '商品资料与售龄',
-  owners: '飞书分款表', product_traffic: '款级流量', stock: '聚水潭库存', product_status: '前台可售',
+  sales: '商品经营数仓', categories: '类目映射表', products: '商品资料与售龄',
+  owners: '负责人映射表', product_traffic: '款级流量', stock: '聚水潭库存', product_status: '前台可售',
   replenishment: '影刀补货结果',
 };
 
@@ -167,19 +167,19 @@ export function CategoriesPage() {
           <>
             <SourceNotes sources={data.sources} names={['sales', 'categories', 'products']} onRetry={reload} />
             <MappingNote count={data.unmatched_sales_rows} />
-            <dl className="metrics-grid" aria-label="品类汇总">
+            <MetricStrip label="品类汇总">
               <MetricCard label="分析范围款数" value={format(data.summary.style_count, 'count')}
                 note={data.sources.products === 'ready' ? 'TOP20 与新品去重' : '已匹配 TOP20 · 售龄待接入'} />
               <MetricCard featured label="销售额" value={format(data.summary.sales_amount, 'compact')} exactValue={format(data.summary.sales_amount, 'money')} />
               <MetricCard label="销量" value={format(data.summary.sales_units, 'count')} />
               <MetricCard label="一级品类数" value={format(data.summary.category_count, 'count')} />
-            </dl>
+            </MetricStrip>
             <ProductSalesChart title="一级品类销售分布（万元）" description="点柱子或下方品类查看明细"
               rows={data.categories} selected={selected?.name} onSelect={selectCategory} />
             <div className="product-split">
               <Panel title="一级与二级品类" description="选择一级品类展开二级品类">
                 {data.categories.length > 0 ? (
-                  <div className="table-scroll product-table">
+                  <TableScroll label="一、二级品类经营数据" className="product-table">
                     <table className="dashboard-table ops-table">
                       <thead><tr><th>品类</th><th>款数</th><th>销售额</th><th>销量</th><th>销售额占比</th></tr></thead>
                       <tbody>{data.categories.map((row) => (
@@ -196,12 +196,12 @@ export function CategoriesPage() {
                         ))}</tbody>
                       </table>
                     )}
-                  </div>
+                  </TableScroll>
                 ) : <p className="panel-description">{data.sources.sales === 'ready' ? '所选日期暂无经营记录' : '销售占比等待商品经营数据'}</p>}
               </Panel>
               <Panel title={selectedTop ? `${selectedTop.name} · TOP 款` : '品类 TOP 款'} description="按所选类别内的销售额排序">
                 {selectedTop && selected && selectedTop.top_products.length > 0 ? (
-                  <div className="table-scroll product-table">
+                  <TableScroll label="品类 TOP 款排行" className="product-table">
                     <table className="dashboard-table ops-table">
                       <thead><tr><th>款号</th><th>销售额</th><th>类内占比</th></tr></thead>
                       <tbody>{selectedTop.top_products.map((row) => (
@@ -216,12 +216,12 @@ export function CategoriesPage() {
                         </tr>
                       ))}</tbody>
                     </table>
-                  </div>
+                  </TableScroll>
                 ) : <p className="panel-description">所选品类暂无排行</p>}
               </Panel>
             </div>
             {data.mapping.length > 0 && (
-              <Panel title="飞书类目维护" description="以下款数来自类目维护表">
+              <Panel title="类目映射" description="以下款数来自类目维护表">
                 <div className="product-reference">
                   {data.mapping.map((row) => (
                     <details key={row.name}>
@@ -270,7 +270,7 @@ function SelectedProduct({ style, range, onClose }: { style: string; range: Date
               loading="lazy" width="84" height="84" referrerPolicy="no-referrer" />}
             <div>
               <ProductFields fields={[
-                ['类目', [product.category_l1, product.category_l2].filter(Boolean).join(' / ') || null],
+                ['类目', [product.category_l1, product.category_l2].filter(Boolean).join(' / ') || '未归类'],
                 ['运营负责人', product.owner], ['跟单负责人', product.support_owner],
                 ['目标销售额', format(product.target_sales, 'money')],
                 ['售龄', product.age === null ? '—' : `${product.age} 天`],
@@ -400,7 +400,7 @@ export function ProductsPage() {
           <h2 ref={listHeading} tabIndex={-1}>{data?.metadata_only ? '商品与负责人资料' : '单品经营列表'}</h2>
           {data?.metadata_only && <p className="panel-description">销售排名等待商品经营数据，当前展示已维护的类目及负责人记录。</p>}
           {data && data.products.length > 0 ? (
-            <div className="table-scroll product-table" tabIndex={0} role="region" aria-label="单品经营数据表">
+            <TableScroll label="单品经营数据表" className="product-table">
               <table className="dashboard-table ops-table product-list-table">
                 <thead><tr><th>款号</th><th>类目</th><th>负责人</th><th>范围</th><th>销售额</th><th>销量</th><th>拒退率</th></tr></thead>
                 <tbody>{data.products.map((row) => (
@@ -423,7 +423,7 @@ export function ProductsPage() {
                   </tr>
                 ))}</tbody>
               </table>
-            </div>
+            </TableScroll>
           ) : data && !loading && <p className="panel-description">当前筛选暂无记录</p>}
           {data && totalPages > 1 && (
             <div className="product-pagination">

@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-五页看板和查询接口已实现。驾驶舱、品类维护和单品负责人读飞书，商品经营和唯品分仓实物库存由后端直连数仓只读查询。拒退原因、前台可售及影刀补货待接入。原型文件 `唯品商品经营看板.html` 保存在原工作区。
+五页看板和查询接口已实现。驾驶舱日表读飞书；品类、负责人、商品经营、实物库存、前台可售及拒退原因只读数仓。影刀补货待接入。原型文件 `唯品商品经营看板.html` 保存在原工作区。
 
 ## 项目文档
 
@@ -54,14 +54,24 @@ npm run dev
 VIP_FEISHU_IDENTITY=user \
 VIP_FEISHU_BASE_TOKEN=NpKMbYYRFaPFL7s9xa9cNQr9n2L \
 VIP_FEISHU_TABLE_ID=tbldBMIObdhfG2N0 \
-VIP_FEISHU_CATEGORY_TABLE_ID=tblFafL3rvlUgoOv \
-VIP_FEISHU_OWNER_TABLE_ID=tblvZHJGxwvForpI \
+VIP_FEISHU_SYNC_TIME=08:10 \
+VIP_WAREHOUSE_DIMENSIONS=1 \
+VIP_OPERATIONS_SYNC=1 \
+VIP_WPH_RPA_READ=1 \
 uv run --locked --python 3.12 uvicorn app.main:app --reload
 ```
 
 API 端口变更时，在启动 Vite 时设置 `VIP_API_PROXY_TARGET=http://127.0.0.1:实际端口`。正式运行使用具备多维表只读权限的应用身份，本地联调使用个人飞书授权。
 
+`VIP_FEISHU_SYNC_TIME` 与 `VIP_OPERATIONS_SYNC=1` 启用本地定时取数，由单个 API 进程在启动时和计划时间读取已配置来源。五页页头的「数据更新」展示实际业务日期、最近同步、下次执行和状态。北京时间每日 08:00 拉类目、08:05 拉分款、08:10 拉经营日表、08:20 拉聚水潭库存。经营日表先按 08:10 试行，上游到数时点待核。商品经营近期约 09:00 更新，本地 09:10 拉取。日表、商品经营和库存时间可分别用 `VIP_FEISHU_SYNC_TIME`、`VIP_SALES_SYNC_TIME`、`VIP_STOCK_SYNC_TIME` 配置。
+
 数仓直连在启动 API 时设置 `VIP_WAREHOUSE_CONFIG`，指向私有 JSON 配置文件。字段为 `host`、`port`、`database`、`user`、`password`，可选 `ssl_ca`。本地配置放在 Git 忽略的 `local-data/`，权限为 `0600`，连接账号仅授予 `SELECT`。查询方式见[运营页只读取数](docs/architecture.md#运营页只读取数)。
+
+`VIP_WAREHOUSE_DIMENSIONS=1` 从数仓只读类目和负责人映射表。两张表由飞书同步入仓，类目冲突款显示「未归类」。
+
+`VIP_WPH_RPA_READ=1` 启用商品常态及拒退 BWD。相关 ODS 每天 10:00、16:00 调度，本地在 10:10、16:10 读取商品常态快照和近 60 天结束的拒退报表。拒退原因按款号和报表起止日匹配，用该周期的「全部原因」行做分母。更早的周期按款和起止日只读查询。BWD 自动出数时点待实测。
+
+每个定时来源读取或校验失败后，保留最近成功结果，隔 5 分钟重试，直到成功后回到原定排程。弹窗「下次执行」在等待重试时显示该次重试时间。
 
 从仓库根目录执行验证。
 

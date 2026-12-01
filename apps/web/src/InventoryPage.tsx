@@ -1,7 +1,8 @@
 import { Fragment, useState, type FormEvent } from 'react';
-import { MetricCard, Panel } from './ui/DashboardCards';
+import { MetricCard, MetricStrip, Panel, TableScroll } from './ui/DashboardCards';
 import { PageHeader } from './ui/DashboardShell';
 import { SourceStatus, usePageData } from './ui/OperationsUI';
+import { sourceLocations } from './ui/source-locations';
 import './inventory-page.css';
 
 type Source = {
@@ -53,8 +54,8 @@ const stockColumns = [
 const businessPreview = import.meta.env.MODE === 'business-preview';
 
 const sourceLinks = [
-  ['stock', '实物库存', '聚水潭库存快照', businessPreview ? null : 'https://bi.kktree.cn/#/data_source?tableId=M36DmBym0S'],
-  ['product_status', '前台可售', '数据魔方 · 商品常态表', businessPreview ? null : 'https://bi.kktree.cn/#/data_source'],
+  ['stock', '实物库存', '聚水潭库存快照', sourceLocations.stock?.href ?? null],
+  ['product_status', '前台可售', '数仓 · 商品常态 BWD', sourceLocations.product_status?.href ?? null],
   ['replenishment', '补货建议', '影刀商品总表', businessPreview ? null : 'https://applink.feishu.cn/client/chat/open?openChatId=oc_0bfad851982c9c169b13c0618c54c1b4&position=6'],
 ] as const;
 
@@ -205,14 +206,14 @@ export function InventoryPage() {
     <>
       <PageHeader title="库存补货" description="按款与条码查看库存、仓库可用数和补货建议" />
       <div className="dashboard-content inventory-page">
-        <form className="surface ops-toolbar inventory-filters" aria-label="库存筛选" onSubmit={search}>
-          <label>款号、条码或商品名<input name="search" type="search" maxLength={100} /></label>
+        <form className="surface dashboard-panel ops-toolbar inventory-filters" aria-label="库存筛选" onSubmit={search}>
+          <label>款号、条码或商品名<input name="search" type="search" maxLength={100} placeholder="输入款号、条码或商品名" /></label>
           <label>截至日期<input name="as_of" type="date" /></label>
           <label>安全天数<input name="safety_days" type="number" min={1} max={90} defaultValue={5} required /></label>
           <button className="toolbar-button" type="submit">查询</button>
           <button className="toolbar-button" type="button" onClick={reload} disabled={loading}>刷新</button>
         </form>
-        <dl className="metrics-grid" aria-label="库存指标">
+        <MetricStrip label="库存指标">
           <MetricCard label="补货表覆盖" value={coverage ? `${numberText(coverage.style_count)} 款` : '—'}
             note={coverage ? `${numberText(coverage.sku_count)} 个条码` : '影刀结果待同步'} />
           <MetricCard label="前台可售库存" value={numberText(data?.on_sale_total ?? null)} note="后台售卖口径" />
@@ -220,7 +221,7 @@ export function InventoryPage() {
             note={salesLeader?.product_name ?? salesLeader?.style_no} />
           <MetricCard label="安全天数" value={`${data?.safety_days ?? filter.safetyDays} 天`}
             note="近 7 天销量 ÷ 7 × 安全天数" />
-        </dl>
+        </MetricStrip>
         {loading && <p className="surface page-status" role="status">正在读取库存与补货结果</p>}
         {error && <SourceStatus status="unavailable" label="库存页面" onRetry={reload} />}
         {data && <SourceStrip sources={data.sources} onRetry={reload} />}
@@ -230,7 +231,7 @@ export function InventoryPage() {
           )}
           {data?.rows.length ? (
             <>
-              <div className="table-scroll">
+              <TableScroll label="款级库存与补货数据表" className="inventory-table-scroll">
                 <table className="dashboard-table ops-table inventory-table" aria-label="款级库存与补货">
                   <StockHeaders first="款号 / 商品" />
                   <tbody>
@@ -262,7 +263,7 @@ export function InventoryPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
               <InventoryPagination label="库存分页" page={data.page} size={data.page_size} total={data.total} onPage={changePage} />
             </>
           ) : !loading && data && (

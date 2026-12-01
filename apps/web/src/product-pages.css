@@ -50,9 +50,8 @@
 .ops-toolbar.product-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr));
-  margin-bottom: 0;
 }
-.product-toolbar :is(input, select) { width: 100%; min-height: 36px; }
+.product-toolbar :is(input, select) { width: 100%; }
 .product-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .product-kind {
   display: inline-block;
@@ -66,6 +65,7 @@
 .product-kind[data-kind="new"] { background: #eaf2fc; color: #2c5a87; }
 .product-kind + .product-kind { margin-inline-start: 5px; }
 .product-list-table :is(th, td):nth-child(-n + 4) { text-align: left; }
+.product-list-table tbody th small { max-width: 14rem; white-space: normal; overflow-wrap: anywhere; }
 .product-list-table tbody tr[data-selected="true"] { background: var(--accent-fill); }
 .product-list-table tbody td:nth-child(5) { color: var(--heading); font-weight: 650; }
 .product-category-filter, .product-pagination {

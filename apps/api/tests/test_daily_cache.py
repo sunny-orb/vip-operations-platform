@@ -1,9 +1,12 @@
-from datetime import date
+import asyncio
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from threading import Event
 from time import monotonic, sleep
 
-from app.daily_table import DailyCache, DailyRow
+import pytest
+
+from app.daily_table import DailyCache, DailyRow, SHANGHAI, run_daily_sync
 
 
 def test_expired_snapshot_stays_available_and_concurrent_reads_share_the_refresh(monkeypatch):
@@ -59,3 +62,38 @@ def test_duplicate_business_days_do_not_replace_the_good_snapshot():
 
     assert updated.status == "stale"
     assert updated.snapshot == original.snapshot
+
+
+def test_daily_timer_retries_until_success_and_retries_again_next_day(monkeypatch):
+    now = datetime(2026, 11, 30, 8, 10, tzinfo=SHANGHAI)
+    attempts = []
+    waits = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz):
+            return now.astimezone(tz)
+
+    def source():
+        attempts.append(now.strftime("%d %H:%M"))
+        if len(attempts) != 3:
+            raise TimeoutError
+        return (DailyRow(business_date=date(2026, 11, 29)),)
+
+    async def wait(seconds):
+        nonlocal now
+        waits.append(seconds)
+        if len(waits) == 4:
+            raise asyncio.CancelledError
+        now += timedelta(seconds=seconds)
+
+    monkeypatch.setattr("app.daily_table.datetime", Clock)
+    monkeypatch.setattr("app.daily_table.asyncio.sleep", wait)
+    cache = DailyCache(source)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(run_daily_sync(cache, time(8, 10)))
+
+    assert attempts == ["30 08:10", "30 08:15", "30 08:20", "01 08:10"]
+    assert waits == [300, 300, 85800, 300]
+    assert cache.peek().status == "stale"
+    assert cache.peek().snapshot.rows[0].business_date == date(2026, 11, 29)

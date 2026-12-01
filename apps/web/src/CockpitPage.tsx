@@ -60,7 +60,7 @@ export function CockpitPage() {
   else if (data?.status === 'empty') message = '所选日期没有记录';
 
   return (
-    <div className="cockpit-view">
+    <div>
       <PageHeader
         title="经营驾驶舱"
         description="管理层视角 · 销售表现、库存概况与授权方销售"
@@ -68,9 +68,8 @@ export function CockpitPage() {
           <DateRangeFilter
             range={query.range}
             latestBusinessDate={latestBusinessDate}
-            fetchedAt={data?.fetched_at}
             onQuery={(range) => request(range, false)}
-            onRefresh={() => request(query.range, true)}
+            onRefresh={() => request(query.range, !data?.next_sync_at)}
             loading={loading || data?.refresh_status === 'refreshing'}
           />
         )}

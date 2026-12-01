@@ -54,6 +54,13 @@ class InventoryCoverage(BaseModel):
     sku_count: int
 
 
+class ProductStatusSummary(BaseModel):
+    business_date: date
+    on_sale_units: Quantity = None
+    sku_count: int
+    listed_product_count: int
+
+
 class InventoryContext(BaseModel):
     sources: dict[str, InventorySource]
     safety_days: int
@@ -150,6 +157,22 @@ def sum_known(values: Iterable[Quantity]) -> Quantity:
     return total if found else None
 
 
+def summarize_product_status(data: Dataset) -> ProductStatusSummary | None:
+    if data.status != "ready" or data.business_date is None:
+        return None
+    by_barcode = defaultdict(list)
+    listed_products = set()
+    for row in data.rows:
+        by_barcode[row["barcode"]].append(row)
+        if row.get("product_status") in ("商品上线", "商品部分上线", "部分上线"):
+            listed_products.add(row["product_id"])
+    return ProductStatusSummary(
+        business_date=data.business_date,
+        on_sale_units=sum_known(unique_quantity(group, "on_sale_units") for group in by_barcode.values()),
+        sku_count=len(by_barcode), listed_product_count=len(listed_products),
+    )
+
+
 def approved_total_warehouses(physical: RowsBySku) -> set[str]:
     approved: set[str] = set()
     unapproved: set[str] = set()
@@ -194,7 +217,11 @@ def merge_skus(
     *, approved: set[str],
 ) -> dict[str, list[InventorySku]]:
     result = defaultdict(list)
-    for style, barcode in sorted(physical.keys() | on_sale.keys() | replenish.keys()):
+    listed = {
+        key for key, rows in on_sale.items()
+        if any(row.get("size_status") != "尺码下线" or quantity(row.get("on_sale_units")) not in (None, 0) for row in rows)
+    }
+    for style, barcode in sorted(physical.keys() | listed | replenish.keys()):
         key = (style, barcode)
         total, vip = stock_quantities(physical.get(key, []), approved)
         selling = unique_quantity(on_sale.get(key, ()), "on_sale_units")
@@ -242,8 +269,9 @@ def inventory_router(read: ReadDataset) -> APIRouter:
     def load(as_of, stock_date, availability_date, batch_at, style: str | None = None):
         scope = WarehouseScope(style_no=style, as_of=stock_date or as_of)
         stock, physical = snapshot(read("stock", scope), "snapshot_date", as_of, pin=source_timestamp(stock_date))
+        availability_scope = WarehouseScope(style_no=style, as_of=availability_date or as_of)
         on_sale, availability = snapshot(
-            read("product_status"), "snapshot_date", as_of, pin=source_timestamp(availability_date),
+            read("product_status", availability_scope), "snapshot_date", as_of, pin=source_timestamp(availability_date),
         )
         replenishment, batch = snapshot(read("replenishment"), "batch_at", as_of, pin=source_timestamp(batch_at))
         return (

@@ -38,3 +38,41 @@ def test_reader_never_requests_unscoped_sales_or_unconfigured_rpa():
     reader = WarehouseReader(lambda *_: (_ for _ in ()).throw(AssertionError("unexpected query")))
     assert reader("sales", WarehouseScope()).status == "awaiting_source"
     assert reader("return_reasons", WarehouseScope()).status == "awaiting_source"
+
+
+def test_warehouse_dimensions_keep_conflicts_for_unique_style_resolution():
+    from app.operations_source import OperationsSource
+    from app.product_pages import dimension_rows
+
+    rows = [
+        {"style_no": "KQ24109", "category_l1": "帽子", "category_l2": "滑雪"},
+        {"style_no": "KQ24109", "category_l1": "手套", "category_l2": "滑雪"},
+        {"style_no": "A", "category_l1": "鞋", "category_l2": "童鞋"},
+    ]
+    warehouse = WarehouseReader(lambda *_: rows, dimensions=True)
+    read = OperationsSource(base_token="mock", category_table="still-configured", warehouse=warehouse)
+    data = read("categories")
+    assert read.warehouse_dimensions
+    assert {"categories", "owners"} <= read.configured_source_ids()
+    assert data.rows == tuple(rows)
+    assert dimension_rows(data, ("category_l1", "category_l2")) == {"A": {"category_l1": "鞋", "category_l2": "童鞋"}}
+
+
+def test_product_status_reads_one_day_snapshot_and_preserves_source_quantities():
+    calls = []
+    rows = [{
+        "snapshot_date": "2026-11-28", "style_no": "A", "barcode": "001",
+        "product_id": "9", "product_status": "商品上线", "size_status": "尺码上线",
+        "on_sale_units": -2.0,
+    }]
+    reader = WarehouseReader(lambda sql, params: calls.append((sql, params)) or rows, wph_rpa=True)
+    result = reader("product_status", WarehouseScope(as_of=date(2026, 11, 28), style_no="A"))
+    assert result.status == "ready"
+    assert result.business_date == date(2026, 11, 28)
+    assert result.rows == tuple(rows)
+    sql, params = calls[0]
+    assert "bwd_rpa_wph_goods_regular_product_detail_f" in sql
+    assert "s.saleable_stock AS on_sale_units" in sql
+    assert "json_data" not in sql
+    assert "COALESCE(v.style_no, s.source_style)" in sql
+    assert params == ("2026-11-29", "A")

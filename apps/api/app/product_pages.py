@@ -251,8 +251,10 @@ def product_router(read: ReadDataset):
             result.append(outer)
         result.sort(key=lambda item: (-(decimal(item["sales_amount"]) or Decimal(0)), item["name"]))
         mapping_counts = defaultdict(lambda: defaultdict(int))
-        for row in dimension_rows(datasets["categories"], ("category_l1", "category_l2")).values():
-            mapping_counts[row["category_l1"] or UNCLASSIFIED][row["category_l2"] or UNCLASSIFIED] += 1
+        mapped = dimension_rows(datasets["categories"], ("category_l1", "category_l2"))
+        for style in group_by_style(datasets["categories"].rows):
+            row = mapped.get(style, {})
+            mapping_counts[row.get("category_l1") or UNCLASSIFIED][row.get("category_l2") or UNCLASSIFIED] += 1
         mapping = [
             {"name": name, "style_count": sum(counts.values()),
              "children": [{"name": child, "style_count": count} for child, count in sorted(counts.items())]}

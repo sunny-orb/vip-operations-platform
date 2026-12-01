@@ -2,17 +2,21 @@ import { useState } from 'react';
 import { changeTone, format, supplementaryMetrics, type CockpitResponse } from './cockpit-metrics';
 import { CockpitDayDetail } from './CockpitDayDetail';
 import { CockpitTrend } from './CockpitTrend';
-import { MetricCard, Panel } from './ui/DashboardCards';
+import { MetricCard, MetricStrip, Panel, TableScroll } from './ui/DashboardCards';
 import './cockpit.css';
 
-const inventoryMetrics = ['可售库存（后台售卖口径）', '后台 SKU', '上线 / 部分上线', '商品总表'];
+const inventoryMetrics = [
+  ['on_sale_units', '可售库存（后台售卖口径）'],
+  ['sku_count', '后台 SKU'],
+  ['listed_product_count', '上线 / 部分上线'],
+] as const;
 
 function MonthlyComparison({ months }: { months: CockpitResponse['monthly_comparison'] }) {
   const year = Number(months.at(-1)?.month.slice(0, 4));
   return (
     <Panel title={year ? `月度同比（${year - 1} vs ${year}）` : '月度同比'} className="comparison-panel">
       {months.length > 0 ? (
-        <div className="table-scroll monthly-table" tabIndex={0} role="region" aria-label="月度同比数据表">
+        <TableScroll label="月度同比数据表" className="monthly-table">
           <table className="dashboard-table">
             <thead>
               <tr>
@@ -33,7 +37,7 @@ function MonthlyComparison({ months }: { months: CockpitResponse['monthly_compar
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       ) : <p className="panel-description">所选日期暂无可比月份</p>}
     </Panel>
   );
@@ -48,7 +52,7 @@ export function CockpitResults({ data, singleDay }: { data: CockpitResponse; sin
 
   return (
     <>
-      <dl className="metrics-grid" aria-label="核心经营指标">
+      <MetricStrip label="核心经营指标">
         <MetricCard
           featured
           label="销售额（筛选区间）"
@@ -72,16 +76,19 @@ export function CockpitResults({ data, singleDay }: { data: CockpitResponse; sin
           value={format(summary.average_order_value, 'money')}
           note={comparison?.average_order_value != null ? `去年同期 ${format(comparison.average_order_value, 'money')}` : dailyOnly}
         />
-      </dl>
-      <div className="comparison-grid">
+      </MetricStrip>
+      <div className="surface comparison-grid">
         <CockpitTrend days={daily} selectedDate={selectedDay?.business_date ?? ''} onSelectDate={setSelectedDate} />
         <MonthlyComparison months={monthly_comparison ?? []} />
       </div>
       {selectedDay && <CockpitDayDetail day={selectedDay} />}
       <dl className="metrics-grid" aria-label="库存概况">
-        {inventoryMetrics.map((label) => (
-          <MetricCard key={label} label={label} value={<span className="metric-placeholder">待接入</span>} compact />
+        {inventoryMetrics.map(([key, label]) => (
+          <MetricCard key={key} label={label}
+            value={data.product_status ? format(data.product_status[key], 'count') : <span className="metric-placeholder">待接入</span>}
+            note={data.product_status?.business_date} compact />
         ))}
+        <MetricCard label="商品总表" value={<span className="metric-placeholder">待接入</span>} compact />
       </dl>
       <section className="cockpit-section" aria-labelledby="licensed-sales">
         <h2 id="licensed-sales">授权方销售</h2>

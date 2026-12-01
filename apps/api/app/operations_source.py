@@ -25,6 +25,8 @@ class Dataset:
     snapshot_at: str | None = None
     unmatched_rows: int = 0
     scoped: bool = False
+    business_date: date | None = None
+    unmatched_by_day: tuple[tuple[date, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -62,7 +64,23 @@ class OperationsSource:
         self._locks = {name: Lock() for name in COLUMNS}
         self._feishu_cache: dict[str, tuple[float, Dataset]] = {}
 
+    @property
+    def warehouse_dimensions(self) -> bool:
+        return bool(getattr(self.warehouse, "dimensions", False))
+
+    def configured_source_ids(self) -> set[str]:
+        configured = {name for name, table in self.tables.items() if self.base_token and table}
+        if self.warehouse is not None:
+            configured.update(("sales", "stock"))
+            if self.warehouse_dimensions:
+                configured.update(COLUMNS)
+            if getattr(self.warehouse, "wph_rpa", False):
+                configured.update(("product_status", "return_reasons"))
+        return configured
+
     def __call__(self, name: str, scope: WarehouseScope = WarehouseScope()) -> Dataset:
+        if self.warehouse is not None and self.warehouse_dimensions and name in COLUMNS:
+            return self.warehouse(name, scope)
         table = self.tables.get(name)
         if table and self.base_token:
             with self._locks[name]:

@@ -1,8 +1,9 @@
-.returns-filter {
+.ops-toolbar.returns-filter {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-top: 14px;
+  align-items: start;
 }
 
 .returns-filter > .returns-inputs { grid-column: 1 / -1; }
@@ -36,30 +37,9 @@
   color: var(--accent);
 }
 
-.returns-filter label {
-  display: grid;
-  width: fit-content;
-  max-width: 100%;
-  gap: 5px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-
-.returns-filter :is(input, select) {
-  min-height: 34px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--foreground);
-  background: var(--background);
-  font: inherit;
-}
-
+.returns-filter label { width: fit-content; max-width: 100%; }
 .returns-filter input[type="number"] { width: 92px; }
-.returns-apply { min-height: 34px; }
-.returns-filter select:focus-visible, .returns-reasons:focus-visible, .returns-table:focus-visible {
+.returns-reasons:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -75,8 +55,7 @@
 .returns-period-status h3 span { font-weight: normal; }
 .returns-period-status p, .returns-note { margin: 5px 0; color: var(--muted-foreground); }
 .ops-toolbar.returns-reason-lookup { margin: 12px 0 0; }
-.metrics-grid.returns-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.returns-table, .returns-reason-table { margin-top: 10px; }
+.returns-table-scroll { margin-top: 10px; }
 .returns-table [scope="colgroup"] { text-align: center; }
 .returns-table tbody th { min-width: 115px; }
 .returns-table tbody th > * { display: block; margin-bottom: 4px; }
@@ -100,6 +79,5 @@
 .returns-reason-table tbody th span { margin-right: 8px; color: var(--muted-foreground); font-weight: 400; }
 
 @media (max-width: 650px) {
-  .returns-filter, .returns-period-status { grid-template-columns: minmax(0, 1fr); }
-  .metrics-grid.returns-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-toolbar.returns-filter, .returns-period-status { grid-template-columns: minmax(0, 1fr); }
 }

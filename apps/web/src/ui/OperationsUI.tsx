@@ -74,6 +74,7 @@ const statusLabels: Record<string, string> = {
   empty: '所选范围暂无记录',
   no_records: '所选范围暂无记录',
   awaiting_source: '待接入',
+  awaiting_rules: '待确认口径',
   awaiting_sync: '待同步',
   pending: '待同步',
   partial: '部分可用',

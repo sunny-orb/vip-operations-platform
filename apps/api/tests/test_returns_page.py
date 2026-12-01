@@ -157,3 +157,18 @@ def test_reason_details_remain_available_without_sales_summary():
     assert data["groups"][0]["children"] == [{
         "label": "偏小", "units": 2, "amount": "7.75", "share": None, "rejection_rate": None,
     }]
+
+
+def test_bwd_reasons_use_the_total_from_the_same_window():
+    source = Dataset("ready", (
+        reason("全部原因", "全部原因", 4, amount="23", sales_units=20, granularity="natural_week"),
+        reason("尺码", "偏小", 3, amount="18", granularity="natural_week"),
+        reason("其它", None, 1, amount="5", granularity="natural_week"),
+    ), scoped=True)
+    get = make_client(return_reasons=source, sales=Source(rows=(sale("2026-11-03", "A", "1", 200, 17),)))
+    data = get("/api/v1/returns/A/reasons", params=PERIOD).json()
+    assert data["status"] == "ready" and data["coverage"] == "complete"
+    assert data["rejection_units"] == data["reported_units"] == 4
+    assert [item["label"] for item in data["groups"]] == ["尺码", "其它"]
+    assert Decimal(data["groups"][0]["share"]) == Decimal("0.75")
+    assert Decimal(data["groups"][0]["rejection_rate"]) == Decimal("0.15")

@@ -1,6 +1,8 @@
+import asyncio
 from calendar import monthrange
 from collections.abc import Callable
-from datetime import date, datetime
+from contextlib import asynccontextmanager, suppress
+from datetime import date, datetime, time
 from decimal import Decimal
 from os import getenv
 from typing import Literal
@@ -8,11 +10,13 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from app.daily_table import DailyCache, DailyRow, FeishuDailyTable, Metrics, RefreshStatus
-from app.inventory_page import inventory_router
-from app.operations_source import ReadDataset, configured_operations_source
+from app.daily_table import DailyCache, DailyRow, FeishuDailyTable, Metrics, RefreshStatus, SHANGHAI, next_daily_sync, run_daily_sync
+from app.inventory_page import ProductStatusSummary, inventory_router, summarize_product_status
+from app.operations_source import ReadDataset
 from app.product_pages import product_router
 from app.returns_page import returns_router
+from app.scheduled_operations import ScheduledOperationsSource, configured_scheduled_operations
+from app.source_status import source_status_router
 
 TOTAL_FIELDS = (
     "sales_amount", "sales_units", "net_sales_amount", "net_sales_units",
@@ -50,6 +54,8 @@ class CockpitResponse(BaseModel):
     latest_business_date: date | None = None
     fetched_at: datetime | None = None
     refresh_status: RefreshStatus | None = None
+    next_sync_at: datetime | None = None
+    product_status: ProductStatusSummary | None = None
 
 
 def total(rows: list[DailyRow], field: str) -> Decimal | int | None:
@@ -122,13 +128,32 @@ def monthly_comparisons(rows: tuple[DailyRow, ...], end: date) -> list[MonthlyCo
 def create_app(
     source: Callable[[], tuple[DailyRow, ...]] | None = None,
     operations_source: ReadDataset | None = None,
+    *, daily_sync_at: time | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="唯品会商品经营看板")
     cache = DailyCache(source) if source is not None else None
-    read = operations_source if operations_source is not None else configured_operations_source()
+    read = operations_source if operations_source is not None else configured_scheduled_operations()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        tasks = []
+        if cache is not None and daily_sync_at is not None:
+            tasks.append(asyncio.create_task(run_daily_sync(cache, daily_sync_at)))
+        if isinstance(read, ScheduledOperationsSource):
+            tasks.append(asyncio.create_task(read.run()))
+        try:
+            yield
+        finally:
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    app = FastAPI(title="唯品会商品经营看板", lifespan=lifespan)
     app.include_router(product_router(read))
     app.include_router(returns_router(read))
     app.include_router(inventory_router(read))
+    app.include_router(source_status_router(cache, read, daily_sync_at))
 
     @app.get("/api/v1/health")
     def health() -> dict[str, str]:
@@ -143,9 +168,10 @@ def create_app(
         if cache is None:
             return CockpitResponse(status="awaiting_source", **dates)
 
-        result = cache.read(refresh=refresh)
+        result = cache.peek() if daily_sync_at else cache.read(refresh=refresh)
+        next_sync_at = (result.retry_at or next_daily_sync(datetime.now(SHANGHAI), daily_sync_at)) if daily_sync_at else None
         if result.snapshot is None:
-            return CockpitResponse(status="unavailable", refresh_status=result.status, **dates)
+            return CockpitResponse(status="unavailable", refresh_status=result.status, next_sync_at=next_sync_at, **dates)
 
         rows = result.snapshot.rows
         latest_day = rows[-1].business_date
@@ -157,6 +183,7 @@ def create_app(
             status="ready" if daily else "empty", daily=daily, summary=summary, comparison=comparison,
             monthly_comparison=monthly_comparisons(rows, covered_end) if daily else [],
             latest_business_date=latest_day, fetched_at=result.snapshot.fetched_at, refresh_status=result.status,
+            next_sync_at=next_sync_at, product_status=summarize_product_status(read("product_status")),
             **dates,
         )
 
@@ -176,4 +203,13 @@ def configured_source() -> FeishuDailyTable | None:
     return FeishuDailyTable(base_token, table_id, identity)
 
 
-app = create_app(configured_source())
+def configured_daily_sync_at() -> time | None:
+    value = getenv("VIP_FEISHU_SYNC_TIME")
+    if not value:
+        return None
+    if len(value) != 5 or value[2] != ":":
+        raise ValueError("VIP_FEISHU_SYNC_TIME must be HH:MM")
+    return time.fromisoformat(value)
+
+
+app = create_app(configured_source(), daily_sync_at=configured_daily_sync_at())

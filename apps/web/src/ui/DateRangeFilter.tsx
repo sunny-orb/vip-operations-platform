@@ -34,8 +34,8 @@ function initialPreset(range: DateRange, latestBusinessDate?: string | null): Pr
   return 'custom';
 }
 
-export function DateRangeFilter({ range, latestBusinessDate, presetAnchorDate, fetchedAt, onQuery, onRefresh, loading }: {
-  range: DateRange; latestBusinessDate?: string | null; presetAnchorDate?: string | null; fetchedAt?: string | null;
+export function DateRangeFilter({ range, latestBusinessDate, presetAnchorDate, onQuery, onRefresh, loading }: {
+  range: DateRange; latestBusinessDate?: string | null; presetAnchorDate?: string | null;
   onQuery: (range: DateRange) => void; onRefresh: () => void; loading: boolean;
 }) {
   const anchor = latestBusinessDate ?? presetAnchorDate;
@@ -76,10 +76,7 @@ export function DateRangeFilter({ range, latestBusinessDate, presetAnchorDate, f
             <button type="button" key={id} aria-pressed={active === id} onClick={() => select(id)}>{label}</button>
           ))}
         </div>
-        <button
-          type="button" className="toolbar-button" onClick={onRefresh} disabled={loading}
-          title={fetchedAt ? `飞书取数时间 ${new Date(fetchedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}` : undefined}
-        >刷新</button>
+        <button type="button" className="toolbar-button" onClick={onRefresh} disabled={loading}>刷新</button>
       </div>
       {error && <p className="date-error" role="alert">开始日期不能晚于结束日期。</p>}
       <p className="date-caption">

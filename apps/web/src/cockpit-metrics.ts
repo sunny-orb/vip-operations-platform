@@ -34,7 +34,14 @@ export type CockpitResponse = {
   }[];
   latest_business_date: string | null;
   fetched_at: string | null;
+  next_sync_at: string | null;
   refresh_status: 'current' | 'refreshing' | 'stale' | 'unavailable' | null;
+  product_status: {
+    business_date: string;
+    on_sale_units: MetricValue;
+    sku_count: number;
+    listed_product_count: number;
+  } | null;
 };
 
 const formats = {

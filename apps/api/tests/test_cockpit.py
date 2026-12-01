@@ -1,11 +1,16 @@
 import asyncio
-from datetime import date
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from threading import Event
+from time import monotonic, sleep
 
 import httpx
+from fastapi.testclient import TestClient
 
-from app.daily_table import DailyRow
+from app.daily_table import DailyRow, SHANGHAI
 from app.main import create_app
+from app.operations_source import Dataset, OperationsSource
+from app.scheduled_operations import ScheduledOperationsSource, SyncRule
 
 def get(path: str, params: dict[str, str] | None = None, *, app=None) -> httpx.Response:
     if app is None:
@@ -26,6 +31,21 @@ def test_health_endpoint_is_available():
     assert response.json() == {"status": "ok"}
 
 
+def test_data_status_lists_each_committed_source_without_reading_upstream():
+    def unexpected_read(*args):
+        raise AssertionError("Opening data status must not read upstream")
+
+    operations = OperationsSource(base_token="mock", category_table="categories", warehouse=unexpected_read)
+    response = get("/api/v1/data-status", app=create_app(unexpected_read, operations))
+    assert response.status_code == 200
+    sources = response.json()["sources"]
+    by_id = {row["id"]: row for row in sources}
+    assert len(sources) == len(by_id) == 8
+    assert set(by_id) == {"daily", "categories", "owners", "sales", "stock", "product_status", "return_reasons", "replenishment"}
+    assert by_id["categories"]["status"] == by_id["sales"]["status"] == "configured"
+    assert by_id["replenishment"]["status"] == "awaiting_source"
+
+
 def test_cockpit_marks_unconnected_data_as_missing():
     response = get(
         "/api/v1/cockpit",
@@ -44,7 +64,116 @@ def test_cockpit_marks_unconnected_data_as_missing():
         "latest_business_date": None,
         "fetched_at": None,
         "refresh_status": None,
+        "next_sync_at": None,
+        "product_status": None,
     }
+
+
+def test_scheduled_cockpit_reuses_the_snapshot_even_when_the_page_refreshes():
+    started, release = Event(), Event()
+    calls = []
+
+    def source():
+        calls.append(1)
+        started.set()
+        if not release.wait(3):
+            raise TimeoutError
+        return (DailyRow(business_date=date(2026, 11, 29), sales_amount=Decimal("75")),)
+
+    params = {"start_date": "2026-11-29", "end_date": "2026-11-29"}
+    with TestClient(create_app(source, daily_sync_at=time(10, 30))) as client:
+        assert started.wait(2)
+        try:
+            waiting = client.get("/api/v1/cockpit", params=params).json()
+            assert waiting["refresh_status"] == "refreshing"
+            next_run = datetime.fromisoformat(waiting["next_sync_at"])
+            assert next_run.timetz().replace(tzinfo=None) == time(10, 30)
+            assert next_run.utcoffset().total_seconds() == 8 * 3600
+        finally:
+            release.set()
+
+        deadline = monotonic() + 3
+        while (result := client.get("/api/v1/cockpit", params=params).json())["refresh_status"] == "refreshing" and monotonic() < deadline:
+            sleep(0.01)
+        assert result["latest_business_date"] == "2026-11-29"
+        assert result["fetched_at"] is not None
+        daily = client.get("/api/v1/data-status").json()["sources"][0]
+        assert daily["business_date"] == result["latest_business_date"]
+        assert daily["fetched_at"] == result["fetched_at"]
+        assert daily["next_sync_at"] == result["next_sync_at"]
+        assert daily["status"] == "current"
+        clicked = client.get("/api/v1/cockpit", params={**params, "refresh": "true"}).json()
+        assert clicked["fetched_at"] == result["fetched_at"]
+        assert len(calls) == 1
+
+
+def test_daily_sync_rolls_over_at_beijing_time():
+    from app.daily_table import next_daily_sync
+
+    at = time(10, 30)
+    before = datetime(2026, 11, 30, 2, 29, tzinfo=timezone.utc)
+    after = datetime(2026, 11, 30, 2, 30, tzinfo=timezone.utc)
+    assert next_daily_sync(before, at).isoformat() == "2026-11-30T10:30:00+08:00"
+    assert next_daily_sync(after, at).isoformat() == "2026-12-01T10:30:00+08:00"
+
+
+def test_cockpit_reads_product_status_and_counts_each_sku_and_product_once():
+    day = date(2026, 11, 28)
+    snapshot = {"snapshot_date": day.isoformat(), "style_no": "K01"}
+    source = Dataset("ready", (
+        {**snapshot, "barcode": "001", "product_id": "10", "product_status": "商品部分上线", "on_sale_units": 3},
+        {**snapshot, "barcode": "002", "product_id": "10", "product_status": "商品部分上线", "on_sale_units": 0},
+        {**snapshot, "barcode": "003", "product_id": "20", "product_status": "商品下线", "on_sale_units": 0},
+    ), business_date=day)
+    app = create_app(lambda: (DailyRow(business_date=day),), lambda name, scope=None: source)
+    response = get("/api/v1/cockpit", {"start_date": day.isoformat(), "end_date": day.isoformat()}, app=app)
+    assert response.json()["product_status"] == {
+        "business_date": "2026-11-28", "on_sale_units": 3, "sku_count": 3, "listed_product_count": 1,
+    }
+
+
+def test_rejection_source_exposes_raw_date_and_keeps_unconfirmed_metrics_unpublished():
+    raw_date = date(2026, 11, 26)
+    read = ScheduledOperationsSource(
+        lambda *_: Dataset("awaiting_source", business_date=raw_date),
+        {"return_reasons": SyncRule(time(10, 25), afternoon=time(16, 25))},
+    )
+    read.refresh("return_reasons")
+    app = create_app(operations_source=read)
+    sources = get("/api/v1/data-status", app=app).json()["sources"]
+    status = next(item for item in sources if item["id"] == "return_reasons")
+    assert status["status"] == "awaiting_rules"
+    assert status["business_date"] == "2026-11-26"
+    assert status["fetched_at"]
+    assert read("return_reasons").status == "awaiting_source"
+    assert datetime.fromisoformat(status["next_sync_at"]).astimezone(SHANGHAI).hour in (10, 16)
+    reasons = get("/api/v1/returns/K01/reasons", {"start_date": raw_date.isoformat(), "end_date": raw_date.isoformat()}, app=app).json()
+    assert reasons["status"] == "awaiting_rules" and reasons["groups"] == []
+
+
+def test_data_status_reports_next_retry_for_both_schedulers():
+    def failed_daily():
+        raise TimeoutError
+
+    regular_time = (datetime.now(SHANGHAI) + timedelta(hours=1)).time()
+    read = ScheduledOperationsSource(lambda *_: Dataset("unavailable"), {"categories": SyncRule(regular_time)})
+    with TestClient(create_app(failed_daily, read, daily_sync_at=regular_time)) as client:
+        deadline = monotonic() + 3
+        while True:
+            sources = {row["id"]: row for row in client.get("/api/v1/data-status").json()["sources"]}
+            now = datetime.now(SHANGHAI)
+            waits = [
+                (datetime.fromisoformat(sources[name]["next_sync_at"]) - now).total_seconds()
+                for name in ("daily", "categories")
+            ]
+            if all(285 <= delay <= 300 for delay in waits) or monotonic() >= deadline:
+                break
+            sleep(0.01)
+
+        assert all(285 <= delay <= 300 for delay in waits)
+        assert sources["daily"]["status"] == sources["categories"]["status"] == "unavailable"
+        cockpit = client.get("/api/v1/cockpit?start_date=2026-11-29&end_date=2026-11-29").json()
+        assert cockpit["next_sync_at"] == sources["daily"]["next_sync_at"]
 
 
 def test_cockpit_rejects_reversed_date_range():
