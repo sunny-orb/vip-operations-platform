@@ -49,17 +49,28 @@ docker compose -f deploy/compose.yaml up --build -d --wait
 
 可用 `VIP_WEB_PORT` 更改本地端口。停止服务使用 `docker compose -f deploy/compose.yaml down`。
 
-### 业务预览
+### 正式域名与发布
 
-入口为 [唯品会业务预览](https://vip-operations.kktree.cn/cockpit)，发布目录为服务器上的 `/home/songbing/vip-operations-platform`。GitHub Actions 构建并核验 `linux/amd64` 镜像。服务器加载已核验的镜像，使用 [预览 Compose](deploy/compose.preview.yaml) 加入现有 Traefik 网络并注册唯品独立 HTTPS 路由。预览提供五个页面，数据接口返回接入状态。
+正式入口为 [唯品会经营工作台](https://vip-operations.kktree.cn/login)。2026-12-01 发布 `49d2185` 的绿色登录页、飞书授权和三天会话，已通过正式域名的真实登录、刷新保持登录、退出及匿名数据接口 401 验收。[本次 GitHub Actions](https://github.com/sunny-orb/vip-operations-platform/actions/runs/46626875217) 已通过完整 Linux 镜像构建和验收。
 
-`VIP_PREVIEW_IMAGE` 填本次构建提交对应的镜像标签。发布时用 `docker compose -f compose.preview.yaml --env-file ../.env --env-file .preview.env up -d --wait --no-build --pull never preview` 启动唯品服务。根目录 `.env` 提供应用凭证，`.preview.env` 选择镜像；Compose 只向预览容器传入认证所需变量，不传数仓或定时取数配置。验收可信 HTTPS、登录、退出、五个页面及 `/api/v1/health`，匿名业务请求应为 401。需要撤回时，使用同一 Compose 和环境文件停止 `preview` 服务。
+当前采用现有的缓存 Python 3.12 运行方式，通过 [Compose](deploy/compose.preview.yaml) 和 [缓存运行配置](deploy/compose.preview.cached.yaml) 接入 Traefik。运行目录为 `/home/songbing/vip-operations-platform/releases/20261201-feishu-login-49d21859`；根目录 `current-release` 记录该路径。发布前核对缓存中 15 个依赖版本与当前锁文件一致，并补齐经过锁文件哈希验证的 `httpx`、`httpcore` 和 `certifi`，在实际 Linux 容器内核验全部 18 个生产依赖及登录接口。
 
-当前服务器运行目录为 `/home/songbing/vip-operations-platform/business-preview`。本次 GitHub Actions 未能启动，发布使用 [缓存镜像配置](deploy/compose.preview.cached.yaml)，只读挂载先前安装的锁定依赖和本次预览包。操作这一发布实例时，在上述目录执行 Compose，并依次传入 `-f compose.preview.yaml -f compose.preview.cached.yaml --env-file .preview.env`。
+应用凭据保存在服务器根目录 `.env`（0600），Compose 仅传入认证变量。会话持久化到 `/home/songbing/vip-operations-platform/local-data/auth/auth.sqlite3`，目录为 0700、数据库为 0600，由运行用户 UID 1015 写入。当前发布使用 `.preview.env` 的 `VIP_PREVIEW_DEPS_DIR` 和 `VIP_PREVIEW_AUTH_DIR` 指定依赖、会话目录的绝对路径；切换版本时保留该会话目录。
 
-接入登录后，缓存发布还需增加 `--env-file ../.env`（放在 `.preview.env` 之前）。完整镜像使用已初始化为 UID 10001 的 `vip_preview_auth` 会话卷；缓存模式改为 `../local-data/auth` 的可写独立绑定目录，发布前需由运行用户 UID 1015 创建并设为 0700。两种模式的数据库都位于 `/var/lib/vip/auth.sqlite3`，保留三天会话并支持重启。旧版缓存 `deps` 的生产依赖可能不含 `httpx`，不能直接沿用：需按当前 `apps/api/uv.lock` 在相同 Linux/Python 环境重建依赖，并在实际缓存镜像中验收 `import httpx` 后再发布。此轮未操作线上发布。
+在服务器项目根目录操作当前发布实例：
 
-独立发布目录可通过 `.preview.env` 中的 `VIP_PREVIEW_DEPS_DIR` 和 `VIP_PREVIEW_AUTH_DIR` 指定锁定依赖与持久会话目录的绝对路径，默认值继续兼容原有布局。会话目录须在容器重建和版本切换时保留。
+```bash
+cd /home/songbing/vip-operations-platform
+vip_release_dir=$(cat current-release)
+docker compose -f "$vip_release_dir/compose.preview.yaml" \
+  -f "$vip_release_dir/compose.preview.cached.yaml" \
+  --env-file .env --env-file "$vip_release_dir/.preview.env" \
+  up -d --wait --wait-timeout 90 --no-build --pull never preview
+```
+
+发布目录包含文件哈希清单 `release.json`、隔离验收 `candidate-check.json` 和正式验收 `production-check.json`。旧部署目录 `business-preview` 保留，`previous-release.json` 记录旧位置，尚未执行回退测试。线上业务数据源仍待配置，日表与数仓读取继续在本地联调。
+
+完整镜像使用 `deploy/compose.preview.yaml` 的 UID 10001 和 `vip_preview_auth` 命名卷；从当前缓存方式切换前，需迁移会话数据库并匹配写入用户。两种模式在容器内的数据库路径均为 `/var/lib/vip/auth.sqlite3`。
 
 ### 本地开发
 
@@ -108,5 +119,5 @@ npm --prefix apps/web run build
 | 项目 | 说明 |
 | --- | --- |
 | 环境配置 | 默认 Compose 用于验证骨架。真数据联调使用上面的本地配置和飞书只读授权。 |
-| 部署 | 驾驶舱通过验收后先发布测试环境，核对服务健康、登录权限和页面数据日期。生产地址、发布及回退命令在部署验证后补录。 |
+| 部署 | 正式域名已上线飞书登录，运行路径与已验证命令见「正式域名与发布」。业务数据源接入和数据日期另行验收。 |
 | 排查 | 请求 `/api/v1/health` 检查 API。Compose 启动时可运行 `docker compose -f deploy/compose.yaml logs api web` 查看日志。 |
