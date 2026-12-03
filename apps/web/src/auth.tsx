@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { SESSION_EXPIRED } from './api-fetch';
-import { AuthFrame, FeishuMark } from './AuthFrame';
+import { AuthFrame } from './AuthFrame';
 
 type User = { name: string; avatar_url: string };
 type Session = { configured: boolean; user: User | null };
@@ -100,10 +100,17 @@ export function LoginPage() {
       : (params.has('error') ? (Object.hasOwn(errors, params.get('error')!) ? errors[params.get('error')!] : '本次登录未能完成，请重新使用飞书登录。') : undefined));
   return (
     <AuthFrame>
-      <h1>登录经营工作台</h1>
-      <p className="auth-description">使用公司飞书账号登录，<br />查看销售、商品与库存数据。</p>
+      <h1>登录运营工作台</h1>
+      <p className="auth-description">请使用公司账号继续</p>
       {auth.loading ? <p className="auth-status" role="status">正在确认登录状态…</p>
-        : auth.configured && !auth.error ? <a className="auth-primary" href={`/api/v1/auth/feishu/login?${new URLSearchParams({ next })}`}><FeishuMark /><span>使用飞书登录</span></a>
+        : auth.configured && !auth.error ? (
+          <a className="auth-primary" href={`/api/v1/auth/feishu/login?${new URLSearchParams({ next })}`}>
+            使用飞书登录
+            <svg width="16" height="16" viewBox="64 64 896 896" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M869 487.8L491.2 159.9c-2.9-2.5-6.6-3.9-10.5-3.9h-88.5c-7.4 0-10.8 9.2-5.2 14l350.2 304H152c-4.4 0-8 3.6-8 8v60c0 4.4 3.6 8 8 8h585.1L386.9 854c-5.6 4.9-2.2 14 5.2 14h91.5c1.9 0 3.8-.7 5.2-2L869 536.2a32.07 32.07 0 000-48.4z" />
+            </svg>
+          </a>
+        )
           : <button className="auth-primary" onClick={auth.reload}>{auth.error ? '重新连接' : '重新检查登录服务'}</button>}
       {message && <p className="auth-message" role="alert">{message}</p>}
       <p className="auth-help">如需开通访问，请联系应用管理员。</p>

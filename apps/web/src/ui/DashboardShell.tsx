@@ -30,8 +30,7 @@ export function DashboardShell({ pages, children }: { pages: NavigationPage[]; c
       <a className="skip-link" href="#dashboard-main">跳到看板内容</a>
       <aside className="sidebar">
         <header className="sidebar-brand">
-          <strong>商品经营看板</strong>
-          <span>唯品会</span>
+          <strong>唯品会运营平台</strong>
         </header>
         <nav className="sidebar-nav" id="dashboard-navigation" aria-label="看板页面">
           {navigationSections.map(({ id, title }) => (
